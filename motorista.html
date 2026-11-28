@@ -168,15 +168,20 @@ function sair(msg){if(S.leitura){try{sessionStorage.removeItem('rm-ver');rpc('mo
  S.token=null;S.turno=null;S.err=msg||'';location.href='index.html'+(msg?'#msg='+encodeURIComponent(msg):'')}
 function gps1(o,ms){return new Promise(ok=>{if(!navigator.geolocation)return ok(null);let fim=false;const t=setTimeout(()=>{if(!fim){fim=true;ok(null)}},ms);
  navigator.geolocation.getCurrentPosition(p=>{if(!fim){fim=true;clearTimeout(t);ok({lat:p.coords.latitude,lng:p.coords.longitude,prec:Math.round(p.coords.accuracy||0)||null})}},()=>{if(!fim){fim=true;clearTimeout(t);ok(null)}},o)})}
-/* sem GPS (ex.: estacionamento subterrâneo): tenta a posição por Wi-Fi/rede e, por último, a última posição guardada (até 15 min) */
+/* sem GPS (ex.: estacionamento subterrâneo): tenta a posição por Wi-Fi/rede e, por último, a última posição guardada (até 2 min) */
 /* GPS na tela de localização: fica ouvindo e guarda a melhor precisão por até 30 s */
 function abreLoc(v,aviso){S.vis=v;S.loc={g:null,nota:'',aviso:aviso||'',buscando:true,w:null};S.err='';S.etapa='loc';render();scrollTo(0,0);buscaLoc()}
 function buscaLoc(){const L=S.loc;if(!L)return;paraLoc();L.buscando=true;render();if(!navigator.geolocation){L.buscando=false;render();return}
  L.w=navigator.geolocation.watchPosition(p=>{const g={lat:p.coords.latitude,lng:p.coords.longitude,prec:Math.round(p.coords.accuracy||0)||null};if(!L.g||!g.prec||!L.g.prec||g.prec<=L.g.prec)L.g=g;L.buscando=false;if(S.etapa==='loc'&&document.activeElement?.id!=='locnota')render()},()=>{L.buscando=false;if(S.etapa==='loc')render()},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
- L.t=setTimeout(paraLoc,30000)}
-function paraLoc(){const L=S.loc;if(L&&L.w!=null){navigator.geolocation.clearWatch(L.w);L.w=null}if(L&&L.t){clearTimeout(L.t);L.t=null}}
+ L.t=setTimeout(paraLoc,30000);
+ if(TERC()){const tr=async()=>{if(S.etapa!=='loc'||S.loc!==L)return;if(!L.g||!L.g.prec||L.g.prec>50){const t=await gpsTraccar();if(t&&S.loc===L&&(!L.g||!L.g.prec||t.prec<L.g.prec)){L.g=t;L.buscando=false;if(S.etapa==='loc'&&document.activeElement?.id!=='locnota')render()}}};tr();L.tt=setInterval(tr,10000)}}
+function paraLoc(){const L=S.loc;if(L&&L.w!=null){navigator.geolocation.clearWatch(L.w);L.w=null}if(L&&L.t){clearTimeout(L.t);L.t=null}if(L&&L.tt){clearInterval(L.tt);L.tt=null}}
 function distM(a,b,c,d){const R=6371000,r=x=>x*Math.PI/180,dl=r(c-a),dg=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dg/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)))}
-async function pegaGps(){return (await gps1({enableHighAccuracy:true,timeout:8000,maximumAge:60000},9000))||(await gps1({enableHighAccuracy:false,timeout:5000,maximumAge:900000},6000))}
+async function pegaGps(){return (await gps1({enableHighAccuracy:true,timeout:8000,maximumAge:60000},9000))||(await gps1({enableHighAccuracy:false,timeout:5000,maximumAge:120000},6000))}
+/* terceirizado: posição precisa do Traccar (até 2 min) quando o GPS do navegador vem impreciso (ex.: Chrome com "localização aproximada") */
+async function gpsTraccar(){if(!TERC()||!S.token)return null;try{const r=await rpc('mot_gps_recente',{p_token:S.token});return r&&r.ok&&r.gps?{lat:+r.gps.lat,lng:+r.gps.lng,prec:+r.gps.prec||5,fonte:'traccar'}:null}catch(e){return null}}
+async function gpsBom(){let g=await pegaGps();if((!g||!g.prec||g.prec>150)&&TERC()){const t=await gpsTraccar();if(t)g=t}return g}
+const APROX=g=>!!(g&&g.prec&&g.prec>=1000);
 function fotoComp(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file);const im=new Image();
  im.onload=()=>{const m=1280,k=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.72))};
@@ -497,10 +502,11 @@ function render(){
     h+=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;background:#e9efe6;border-radius:12px" aria-hidden="true"><line x1="${x2}" y1="${y2}" x2="${x1}" y2="${y1}" stroke="#8f1d2b" stroke-width="2" stroke-dasharray="5 5"/><circle cx="${x2}" cy="${y2}" r="9" fill="#1d6b3a" stroke="#fff" stroke-width="3"/><text x="${x2}" y="${y2-15}" text-anchor="middle" font-size="12" font-weight="800" fill="#2b0a1f">Você</text><circle cx="${x1}" cy="${y1}" r="9" fill="#8f1d2b" stroke="#fff" stroke-width="3"/><text x="${x1}" y="${y1-15}" text-anchor="middle" font-size="12" font-weight="800" fill="#2b0a1f">SimpliRoute</text></svg>`;
     h+=`<p class="meta" style="display:flex;justify-content:space-between;margin:0">Distância do pin atual<b style="color:var(--ink)">${d<1000?d+' m':(d/1000).toFixed(1).replace('.',',')+' km'}</b></p>`}
    h+=`<p class="meta" style="display:flex;justify-content:space-between;margin:0">Precisão do GPS<b style="color:var(--ink)">± ${L.g.prec||'?'} m</b></p>`;
-   h+=(L.g.prec&&L.g.prec<=50)?'<p class="msg ok" style="margin:0">✓ Boa precisão. Envie de frente para a casa do paciente.</p>':'<p class="msg pend" style="margin:0">Precisão ainda baixa. Espere alguns segundos ou vá para fora, de frente para a casa.</p>'}
+   if(L.g.fonte==='traccar')h+='<p class="meta" style="margin:0">Posição do rastreador (Traccar), porque o GPS do navegador está impreciso.</p>';
+   h+=(L.g.prec&&L.g.prec<=50)?'<p class="msg ok" style="margin:0">✓ Boa precisão. Envie de frente para a casa do paciente.</p>':APROX(L.g)?'<div class="msg bad" style="margin:0"><b>O celular está entregando só a localização aproximada.</b> Assim não dá para enviar. Ative a localização precisa: <b>Configurações › Apps › Chrome › Permissões › Localização</b> e ligue <b>Usar localização precisa</b>. Depois volte aqui e toque em Tentar de novo.</div>':'<p class="msg pend" style="margin:0">Precisão ainda baixa. Espere alguns segundos ou vá para fora, de frente para a casa. O envio libera com precisão de até ± 50 m.</p>'}
   h+=`<label class="obs">Referência para achar a casa (opcional)<textarea id="locnota" maxlength="300" placeholder="Ex.: portão azul, entrada pela rua de trás">${esc(L.nota||'')}</textarea></label>
-   <button class="btn sun" type="button" data-a="locenviar"${!L.g||S.busy?' disabled':''}>${S.busy?'Enviando…':'Enviar para a Central'}</button>
-   ${L.g?'':'<button class="btn line" type="button" data-a="locgps">Tentar de novo</button>'}<button class="btn line" type="button" data-a="locsair">Cancelar</button></div></main>`;
+   <button class="btn sun" type="button" data-a="locenviar"${!L.g||!L.g.prec||L.g.prec>50||S.busy?' disabled':''}>${S.busy?'Enviando…':'Enviar para a Central'}</button>
+   ${L.g&&L.g.prec&&L.g.prec<=50?'':'<button class="btn line" type="button" data-a="locgps">Tentar de novo</button>'}<button class="btn line" type="button" data-a="locsair">Cancelar</button></div></main>`;
   app.innerHTML=h;const tn=$('#locnota');if(tn)tn.oninput=()=>{L.nota=tn.value};return}
  if(S.etapa==='visita'){const v=S.vis,c=S.co;const falhou=c.status==='failed';
   const mot=S.motivos.filter(m=>!m.tipo||m.tipo==='failed');
@@ -603,8 +609,8 @@ document.addEventListener('click',async e=>{
   const ro=(S.rotas||[]).find(r=>(r.visitas||[]).some(x=>String(x.id)===b.dataset.v));if(!ro)return;
   const v=ro.visitas.find(x=>String(x.id)===b.dataset.v),nx=ro.visitas.find(x=>x.status!=='completed'&&x.status!=='failed');
   if(b.dataset.fora&&nx&&nx.id!==v.id&&!(await confirma('Atender fora da ordem?',`O próximo da sua rota é ${nx.ordem}º · ${nx.titulo}. Só atenda ${v.ordem}º · ${v.titulo} antes se a Logística ou o profissional mudou a ordem.`,'Sim, cheguei em '+String(v.titulo).split(' ')[0])))return;
-  if(v.lat!=null&&v.lng!=null){S.busy=true;render();const g=await pegaGps();S.busy=false;render();
-   if(g){const m=distM(g.lat,g.lng,v.lat,v.lng)-Math.min(g.prec||0,300);
+  if(v.lat!=null&&v.lng!=null){S.busy=true;render();const g=await gpsBom();S.busy=false;render();
+   if(g&&g.prec&&g.prec<=150){const m=distM(g.lat,g.lng,v.lat,v.lng)-g.prec;
     if(m>400){if(!(await confirma('Longe do endereço',`Você está a ${m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km'} do endereço de ${v.titulo}. Confira se chegou no paciente certo.`,'Estou no paciente certo')))return;
      const r=await acaoRota('checkin',{visita:b.dataset.v},'Chegada registrada.');
      if(r&&!(S.locs&&S.locs.enviados[String(v.id)])){const v2=(S.rotas||[]).flatMap(x=>x.visitas).find(x=>String(x.id)===String(v.id))||v;abreLoc(v2,'O pin do SimpliRoute parece estar no lugar errado. Envie a localização da casa para a Central corrigir.')}return}}}
@@ -612,7 +618,7 @@ document.addEventListener('click',async e=>{
  if(a==='locabrir'){const v=(S.rotas||[]).flatMap(r=>r.visitas).find(x=>String(x.id)===b.dataset.v);if(v)abreLoc(v);return}
  if(a==='locgps'){buscaLoc();return}
  if(a==='locsair'){paraLoc();S.etapa='pronto';S.vis=null;S.err='';render();scrollTo(0,0);return}
- if(a==='locenviar'){const L=S.loc;if(!L.g)return;S.busy=true;render();
+ if(a==='locenviar'){const L=S.loc;if(!L.g||!L.g.prec||L.g.prec>50)return;S.busy=true;render();
   try{const r=await api('enviar',{visita:S.vis.id,lat:L.g.lat,lng:L.g.lng,prec:L.g.prec,nota:L.nota||''},'localizacoes');S.busy=false;
    if(!r.ok){S.err=r.erro;render();return}paraLoc();S.locs=S.locs||{enviados:{},locais:{}};S.locs.enviados[String(S.vis.id)]={em:new Date().toISOString(),status:'pendente'};
    toast('📍 Localização enviada. A Central vai conferir e corrigir o endereço.');S.etapa='pronto';S.vis=null;render();scrollTo(0,0)}catch(e){S.busy=false;if(e.message!=='sessao'){S.err=e.message;render()}}return}

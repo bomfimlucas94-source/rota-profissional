@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roteador · protótipo</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--wine:#5f0040;--wine-d:#3a0026;--sun:#fbb040;--warm:#d7d2cb;--bg:#f7f5f1;--ink:#2b0a1f;--muted:#6d5d64;--line:#e4ddd6;--off:#f3efea;--ok:#1d6b3a;--ok-bg:#dff3e5;--pend:#7a4300;--pend-bg:#fff0d6;--bad:#8f1d2b;--bad-bg:#fbe2e5}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font-family:Montserrat,system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:12.5px;overflow:hidden}
+button{font:inherit;cursor:pointer}
+.top{background:var(--wine);color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px;height:50px}
+.top b{font-size:14px}.top .tag{background:var(--sun);color:var(--wine-d);border-radius:999px;padding:2px 9px;font-weight:800;font-size:10.5px}
+.tb{display:flex;gap:6px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line);background:#fff;height:48px}
+.b{border-radius:9px;padding:6px 11px;font-weight:800;font-size:12px;border:1px solid var(--warm);background:#fff;color:var(--wine);display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.b:hover{border-color:var(--wine)}.b.w{background:var(--wine);color:#fff;border-color:var(--wine)}.b.s{background:var(--sun);color:var(--wine-d);border-color:var(--sun)}.b:disabled{opacity:.45;cursor:default}
+.seg{display:inline-flex;border:1px solid var(--warm);border-radius:9px;overflow:hidden}.seg button{border:0;background:#fff;padding:6px 10px;font-weight:700;color:var(--muted)}.seg button.on{background:var(--wine);color:#fff}
+.sp{flex:1}.kp{display:flex;gap:14px;font-size:11.5px;color:var(--muted)}.kp b{color:var(--ink);font-size:13px}
+.kp .d{font-weight:800;margin-left:3px}.kp .d.g{color:var(--ok)}.kp .d.r{color:var(--bad)}
+.main{display:grid;grid-template-columns:290px 1fr 340px;height:calc(100% - 50px - 48px - 210px)}
+.left,.right{background:#fff;overflow:auto;border-right:1px solid var(--line)}.right{border-right:0;border-left:1px solid var(--line)}
+.tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2}.tabs button{flex:1;border:0;background:#fff;padding:9px;font-weight:800;color:var(--muted);border-bottom:3px solid transparent}.tabs button.on{color:var(--wine);border-color:var(--wine)}
+.rt{display:flex;gap:9px;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start}.rt:hover{background:var(--off)}.rt.on{background:#f6e6ef}
+.sw{width:12px;height:12px;border-radius:4px;flex:none;margin-top:3px}
+.rt b{display:block;font-size:12.5px}.rt small{color:var(--muted);display:block}
+.bar{height:6px;border-radius:4px;background:var(--off);margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:4px}
+.k{font-size:10.5px;font-weight:700;border-radius:6px;padding:0 6px;background:var(--off);color:var(--muted);display:inline-block;margin:3px 3px 0 0}.k.bad{background:var(--bad-bg);color:var(--bad)}.k.ok{background:var(--ok-bg);color:var(--ok)}.k.pd{background:var(--pend-bg);color:var(--pend)}.k.bl{background:#e8f0fb;color:#1f4e79}
+.flt{padding:8px 12px;display:flex;flex-wrap:wrap;gap:5px;border-bottom:1px solid var(--line)}.flt .chip{border:1px solid var(--warm);border-radius:999px;padding:3px 9px;font-weight:700;font-size:11px;background:#fff;color:var(--muted)}.flt .chip.on{background:var(--wine);border-color:var(--wine);color:#fff}
+.un{padding:8px 12px;border-bottom:1px solid var(--line)}.un b{display:block}.un small{color:var(--muted)}.un .a{display:flex;gap:5px;margin-top:5px;align-items:center}
+select{border:1px solid var(--warm);border-radius:8px;padding:4px 6px;font:inherit;font-size:11.5px;background:#fff}
+.map{position:relative;background:#e9efe4;overflow:hidden;user-select:none}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.95);border-radius:10px;padding:6px 9px;font-size:11px;display:flex;gap:10px;box-shadow:0 1px 6px rgba(0,0,0,.15)}
+.mtools{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:5px}
+.mtools button{background:#fff;border:1px solid var(--warm);border-radius:9px;padding:6px 9px;font-weight:800;font-size:11.5px;color:var(--wine);text-align:left;box-shadow:0 1px 4px rgba(0,0,0,.1)}.mtools button.on{background:var(--wine);color:#fff}
+.bulk{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--wine-d);color:#fff;border-radius:12px;padding:7px 10px;display:none;gap:6px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.3);font-weight:700}
+.bulk .b{padding:4px 9px;font-size:11.5px}
+.tip{position:absolute;pointer-events:none;background:#fff;border-radius:10px;padding:7px 9px;box-shadow:0 3px 12px rgba(0,0,0,.2);font-size:11.5px;display:none;max-width:240px;z-index:5}
+.det{padding:10px 12px;border-bottom:1px solid var(--line)}.det h3{margin:0;font-size:14px;display:flex;gap:7px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}.stats div{background:var(--off);border-radius:8px;padding:5px;text-align:center}.stats b{display:block;font-size:14px}.stats small{font-size:10px;color:var(--muted)}
+.vl{list-style:none;margin:0;padding:0}.vl li{display:flex;gap:7px;align-items:flex-start;padding:7px 10px;border-bottom:1px solid var(--line);background:#fff;cursor:grab}
+.vl li.drag{opacity:.4}.vl li.over{box-shadow:inset 0 3px 0 var(--sun)}.vl li.sel{background:#fff6e5}
+.vl .n{width:20px;height:20px;border-radius:50%;color:#fff;font-weight:800;font-size:10.5px;display:flex;align-items:center;justify-content:center;flex:none}
+.vl .tx{flex:1;min-width:0}.vl .tx b{display:block;font-size:12px}.vl .tx small{color:var(--muted);display:block}
+.lock{border:0;background:none;font-size:14px;opacity:.35;padding:0 2px}.lock.on{opacity:1}
+.dur{width:58px}
+.gantt{height:210px;background:#fff;border-top:1px solid var(--line);overflow:auto;position:relative}
+.gh{display:grid;grid-template-columns:190px 1fr;position:sticky;top:0;background:#fff;z-index:3;border-bottom:1px solid var(--line)}
+.gh .hrs{position:relative;height:22px}.gh .hrs span{position:absolute;top:4px;font-size:10.5px;color:var(--muted);transform:translateX(-50%)}
+.gr{display:grid;grid-template-columns:190px 1fr;border-bottom:1px solid var(--line);height:30px;align-items:center}
+.gr .nm{padding:0 10px;font-weight:700;font-size:11.5px;display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden}
+.gr .tl{position:relative;height:100%}
+.gb{position:absolute;top:6px;height:18px;border-radius:5px;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid rgba(0,0,0,.15)}
+.gb.late{outline:2px solid var(--bad);outline-offset:1px}
+.gtr{position:absolute;top:13px;height:4px;border-radius:2px;background:#cfc6bd}
+.gw{position:absolute;top:3px;height:24px;border-radius:5px;background:rgba(29,107,58,.08);border:1px dashed rgba(29,107,58,.45)}
+.gbrk{position:absolute;top:6px;height:18px;border-radius:5px;background:repeating-linear-gradient(45deg,#eee,#eee 4px,#ddd 4px,#ddd 8px);font-size:9.5px;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.gend{position:absolute;top:0;bottom:0;width:2px;background:var(--bad);opacity:.5}
+.now{position:absolute;top:0;bottom:0;width:2px;background:var(--sun);z-index:2}
+.drawer{position:fixed;right:0;top:98px;bottom:0;width:360px;background:#fff;box-shadow:-6px 0 20px rgba(0,0,0,.18);transform:translateX(105%);transition:transform .2s;z-index:20;padding:14px;overflow:auto}
+.drawer.on{transform:none}.drawer h3{margin:0 0 4px;font-size:15px}.drawer .o{display:flex;gap:9px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}.drawer .o b{display:block}.drawer .o small{color:var(--muted)}
+.drawer code{font-size:10px;background:var(--off);border-radius:4px;padding:0 4px;color:var(--wine)}
+.tg{width:34px;height:20px;border-radius:999px;background:var(--warm);position:relative;flex:none;border:0}.tg::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}.tg.on{background:var(--wine)}.tg.on::after{left:17px}
+.alrt{padding:8px 12px;border-bottom:1px solid var(--line);font-size:12px;display:flex;gap:8px}.alrt b{display:block}
+.toast{position:fixed;left:50%;bottom:225px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:8px 14px;font-weight:700;display:none;z-index:30}
+.cmp{position:absolute;right:10px;bottom:10px;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);padding:10px;width:250px;display:none}
+.cmp table{width:100%;border-collapse:collapse;font-size:11.5px}.cmp td,.cmp th{padding:3px 4px;text-align:right}.cmp th:first-child,.cmp td:first-child{text-align:left}
+.cv{position:absolute;inset:0;background:#fff;display:none;flex-direction:column;z-index:6}
+.cvh{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+.cvg{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0}
+.cvp{position:relative;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}.cvp:last-child{border-right:0}
+.cvp h4{margin:0;padding:8px 12px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;display:flex;gap:8px;align-items:center}
+.cvk{display:flex;gap:12px;padding:0 12px 8px;font-size:11.5px;color:var(--muted)}.cvk b{color:var(--ink);font-size:14px}
+.cvp .mp{flex:1;position:relative;background:#e9efe4;min-height:0}.cvp .mp svg{position:absolute;inset:0;width:100%;height:100%}
+.ct{width:100%;border-collapse:collapse;font-size:12px}.ct th,.ct td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.ct th{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;background:var(--off);position:sticky;top:0}
+.dv{font-weight:800;margin-left:4px}.dv.g{color:var(--ok)}.dv.r{color:var(--bad)}
+.kbd{font-size:10px;border:1px solid var(--warm);border-radius:4px;padding:0 4px;color:var(--muted)}
+</style></head><body>
+<div class="top"><b>Central da Logística · Roteador</b><span class="tag">PROTÓTIPO · dados fictícios</span><span class="sp"></span><span style="opacity:.8">Thadeu · Logística</span></div>
+<div class="tb">
+ <select><option>Sexta, 27/11</option></select>
+ <div class="seg" id="modo"><button class="on" data-m="sim">Simulação</button><button data-m="atual">Como está no SimpliRoute</button></div>
+ <button class="b" id="undo" title="Desfazer (Ctrl+Z)">↶</button><button class="b" id="redo" title="Refazer (Ctrl+Y)">↷</button>
+ <button class="b" id="busca">🔎 Buscar paciente <span class="kbd">Ctrl K</span></button>
+ <span class="sp"></span>
+ <div class="kp" id="kpis"></div>
+ <button class="b" id="cmpb">⇄ Comparar com o SimpliRoute</button>
+ <button class="b s" id="otim">⚡ Otimizar…</button>
+ <button class="b w" id="salvar">Salvar no SimpliRoute</button>
+</div>
+<div class="main">
+ <div class="left"><div class="tabs"><button class="on" data-t="rotas">Rotas</button><button data-t="sem">Sem rota <span id="nsem"></span></button><button data-t="alertas">Alertas <span id="nal"></span></button></div><div id="lp"></div></div>
+ <div class="map" id="map"><svg id="svg" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid slice"></svg>
+  <div class="mtools"><button id="tLaco">⬚ Selecionar área</button><button id="tZonas">▦ Zonas</button><button id="tFoco" class="on">◎ Foco na rota</button><button id="tCalor">🔥 Calor por bairro</button><button id="tFant">👻 Rota atual por baixo</button></div>
+  <div class="bulk" id="bulk"><span id="bn"></span><button class="b" data-ba="otim">⚡ Otimizar só estas</button><button class="b" data-ba="fix">📌 Fixar ordem</button><button class="b" data-ba="pri">⭐ Prioridade</button><button class="b" data-ba="jan">🕘 Janela</button><button class="b" data-ba="x">✕</button></div>
+  <div class="cmp" id="cmp"></div><div class="cv" id="cv"></div>
+  <div class="legend"><span>● visita</span><span>⭐ prioridade</span><span>📌 fixada</span><span style="color:var(--bad)">◉ fora da janela</span><span>▲ base</span></div>
+  <div class="tip" id="tip"></div></div>
+ <div class="right" id="rp"></div>
+</div>
+<div class="gantt" id="gantt"></div>
+<div class="drawer" id="drawer"></div>
+<div class="toast" id="toast"></div>
+<script>
+const COR=['#1f4e79','#1d6b3a','#8f1d2b','#b36f00','#6a3d9a','#0b7a8a'];
+const NOMES=['Sr. João Prado','Sra. Lúcia Ramos','Sr. Antônio Brito','Sra. Rosa Melo','Sr. Davi Couto','Sra. Vera Pinto','Sr. Elias Moraes','Sr. Ivo Campos','Sra. Nair Duarte','Sr. Otávio Leme','Sra. Célia Fontes','Sr. Rui Barreto','Sra. Edna Paiva','Sr. Hélio Sampaio','Sra. Irene Coelho','Sr. Jorge Peixoto','Sra. Lena Vidal','Sr. Murilo Araújo','Sra. Neide Pires','Sr. Osvaldo Rios','Sra. Paula Neves','Sr. Raul Castro','Sra. Sônia Lacerda','Sr. Tadeu Viana','Sra. Úrsula Gomes','Sr. Valter Reis','Sra. Wanda Brito','Sr. Xavier Costa','Sra. Yara Freitas','Sr. Zeca Moura','Sra. Alice Tavares','Sr. Bento Silva','Sra. Clara Dias','Sr. Diogo Cunha','Sra. Elisa Lopes','Sr. Fábio Matos'];
+const BAIRROS=['Tijuca','Méier','Penha','Botafogo','Barra','Taquara','Madureira','Copacabana','Ilha','Recreio','Campo Grande','Bonsucesso'];
+const MED=['Dra. Ana Lima','Dr. Paulo Reis','Dr. Bruno Teles','Dra. Carla Moura','Dr. Rui Matos','Enf. Bia Torres'];
+const MOT=['Carlos Souza','Rafael Dias','Pedro Nunes','Marcos Lima (LPS)','Sérgio Pacheco (LPS)','Hugo Ferraz (LPS)'];
+const VEI=['Visita Médica 01','Visita Médica 02','Visita Médica 03','Visita Médica 04','Carro Visita Extra 1','Enfermagem 01'];
+const BASE={x:470,y:330};
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+const CENT=[[260,200],[690,170],[760,420],[300,470],[520,520],[130,330]];
+let ni=0;const mkV=(c,i)=>{const [cx,cy]=CENT[c];const id='v'+(ni++);const w=rnd();return{id,nome:NOMES[ni%NOMES.length],bairro:BAIRROS[(c*2+i)%BAIRROS.length],x:cx+(rnd()-.5)*190,y:cy+(rnd()-.5)*150,dur:40,jan:w<.35?[[8,9.5],[9,11],[13,15],[10,12],[14,16]][Math.floor(rnd()*5)]:null,pri:rnd()<.12,fix:false,tags:rnd()<.3?['aval + adm']:[]}};
+let R=VEI.map((v,i)=>({id:'r'+i,veiculo:v,med:MED[i],mot:MOT[i],cor:COR[i],ini:7.5,fim:i==4?15:17,pausa:i<4?[12,12.75]:null,vis:Array.from({length:6+Math.floor(rnd()*4)},(_,k)=>mkV(i,k))}));
+let SEM=Array.from({length:6},(_,k)=>{const v=mkV(Math.floor(rnd()*6),k);v.skill=MED[Math.floor(rnd()*5)];return v});
+const ORIG=JSON.parse(JSON.stringify({R,SEM}));
+let SELR='r0',SELV=null,SEL=new Set(),OPC={jan:true,soft:false,bal:true,volta:true,fmv:2,radial:0,todos:false,beauty:false,pausa:true},MODO='sim',LACO=false,ZONAS=false,FOCO=true,CALOR=false,TAB='rotas';
+const H=[],F=[];const snap=()=>JSON.stringify({R,SEM});const push=()=>{H.push(snap());if(H.length>50)H.shift();F.length=0};
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);const tmin=d=>d*0.09*(OPC.fmv/2)+4; // minutos de deslocamento
+const hm=h=>{const m=Math.round(h*60);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+function calc(r){let t=r.ini,p=BASE,km=0;r.vis.forEach(v=>{const d=dist(p,v);km+=d*.05;t+=tmin(d)/60;if(v.jan&&t<v.jan[0])t=v.jan[0];if(r.pausa&&OPC.pausa&&!r._p&&t+v.dur/60>r.pausa[0]){r._p=1;if(t<r.pausa[1])t=Math.max(t,r.pausa[1])}v.cheg=t;v.late=v.jan&&t>v.jan[1];v.sai=t+v.dur/60;t=v.sai;p=v});delete r._p;const d=OPC.volta?dist(p,BASE):0;km+=d*.05;t+=OPC.volta?tmin(d)/60:0;r.fimp=t;r.km=km;r.late=r.vis.filter(v=>v.late).length;r.over=t>r.fim}
+function tot(){R.forEach(calc);return{km:R.reduce((a,r)=>a+r.km,0),vis:R.reduce((a,r)=>a+r.vis.length,0),late:R.reduce((a,r)=>a+r.late,0),over:R.filter(r=>r.over).length,h:R.reduce((a,r)=>a+(r.fimp-r.ini),0)}}
+let BASEK=null;
+function alertas(){const A=[];R.forEach(r=>{r.vis.forEach(v=>{if(v.late)A.push({t:'bad',r,v,txt:`${v.nome} chega ${hm(v.cheg)}, janela até ${hm(v.jan[1])}`,tit:'Fora da janela'})});if(r.over)A.push({t:'bad',r,txt:`Termina ${hm(r.fimp)}, turno até ${hm(r.fim)}`,tit:'Turno estourado'});if(r.vis.length>9)A.push({t:'pd',r,txt:`${r.vis.length} visitas (máx. recomendado 9)`,tit:'Rota carregada'})});SEM.forEach(v=>A.push({t:'pd',v,txt:`${v.nome} · ${v.skill} · sem carro com essa habilidade livre`,tit:'Sem rota'}));return A}
+const $=s=>document.querySelector(s);
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)}
+function render(){const T=tot();if(!BASEK)BASEK=T;const dl=(a,b,u,inv)=>{const d=a-b;if(Math.abs(d)<.05)return'';const g=inv?d>0:d<0;return `<span class="d ${g?'g':'r'}">${d>0?'+':''}${u==='km'?d.toFixed(0):d.toFixed(u==='h'?1:0)}</span>`};
+ $('#kpis').innerHTML=`<span><b>${T.vis}</b> visitas${dl(T.vis,BASEK.vis,'',1)}</span><span><b>${T.km.toFixed(0)}</b> km${dl(T.km,BASEK.km,'km')}</span><span><b>${T.h.toFixed(1)}</b> h em rota${dl(T.h,BASEK.h,'h')}</span><span><b style="color:${T.late?'var(--bad)':'var(--ok)'}">${T.late}</b> fora da janela${dl(T.late,BASEK.late,'')}</span><span><b>${SEM.length}</b> sem rota</span>`;
+ $('#undo').disabled=!H.length;$('#redo').disabled=!F.length;$('#nsem').textContent=SEM.length?`(${SEM.length})`:'';const A=alertas();$('#nal').textContent=A.length?`(${A.length})`:'';
+ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===TAB));
+ left(A);map();right();gantt();cmp();compView();$('#cmpb').classList.toggle('w',CV)}
+function left(A){let h='';if(TAB==='rotas'){h=R.map(r=>`<div class="rt ${r.id===SELR?'on':''}" data-r="${r.id}"><span class="sw" style="background:${r.cor}"></span><div style="flex:1"><b>${r.veiculo}</b><small>${r.med} · ${r.mot}</small><small>${r.vis.length} visitas · ${r.km.toFixed(0)} km · ${hm(r.ini)}–${hm(r.fimp)}</small><div class="bar"><i style="width:${Math.min(100,(r.fimp-r.ini)/(r.fim-r.ini)*100)}%;background:${r.over?'var(--bad)':r.cor}"></i></div>${r.late?`<span class="k bad">${r.late} fora da janela</span>`:''}${r.over?'<span class="k bad">turno estourado</span>':''}</div></div>`).join('')}
+ else if(TAB==='sem'){h=`<div class="flt">${['Todas','Visita médica','Enfermagem','Com janela','Prioridade','aval + adm'].map((x,i)=>`<span class="chip ${i==0?'on':''}">${x}</span>`).join('')}</div>`+(SEM.length?SEM.map(v=>`<div class="un"><b>${v.pri?'⭐ ':''}${v.nome}</b><small>${v.bairro} · habilidade: ${v.skill}${v.jan?' · janela '+hm(v.jan[0])+'–'+hm(v.jan[1]):''}</small><small style="color:var(--pend)">Motivo do otimizador: nenhum carro com a habilidade e tempo livre</small><div class="a"><select data-add="${v.id}"><option value="">Adicionar à rota…</option>${R.map(r=>`<option value="${r.id}">${r.veiculo} · ${r.med}</option>`).join('')}</select><button class="b" data-melhor="${v.id}">Melhor posição</button></div></div>`).join(''):'<div class="un"><small>Todas as visitas estão em rota.</small></div>')}
+ else{h=A.length?A.map(a=>`<div class="alrt" data-ar="${a.r?a.r.id:''}" data-av="${a.v?a.v.id:''}" style="cursor:pointer"><span class="k ${a.t}">${a.tit}</span><div><b>${a.r?a.r.veiculo:''}</b>${a.txt}</div></div>`).join(''):'<div class="alrt">Nenhum alerta. 🎉</div>'}
+ $('#lp').innerHTML=h}
+function map(){const s=$('#svg');let h='';
+ if(ZONAS)h+=[[[150,120],[380,110],[400,300],[170,320]],[[560,80],[860,90],[840,280],[600,300]],[[620,330],[900,350],[880,560],[640,540]]].map((p,i)=>`<polygon points="${p.map(q=>q.join(',')).join(' ')}" fill="${['#1f4e79','#1d6b3a','#8f1d2b'][i]}" fill-opacity=".07" stroke="${['#1f4e79','#1d6b3a','#8f1d2b'][i]}" stroke-dasharray="6 5"/><text x="${p[0][0]+8}" y="${p[0][1]+18}" font-size="13" font-weight="800" fill="#6d5d64">Zona ${['Norte','Centro-Sul','Leste'][i]}</text>`).join('');
+ if(CALOR)BAIRROS.forEach((b,i)=>{const vs=R.flatMap(r=>r.vis).filter(v=>v.bairro===b);if(!vs.length)return;const x=vs.reduce((a,v)=>a+v.x,0)/vs.length,y=vs.reduce((a,v)=>a+v.y,0)/vs.length;h+=`<circle cx="${x}" cy="${y}" r="${30+vs.length*12}" fill="#fbb040" fill-opacity="${.12+vs.length*.05}"/><text x="${x}" y="${y}" text-anchor="middle" font-size="11" font-weight="800" fill="#7a4300">${b} · ${vs.length}</text>`});
+ for(let i=0;i<14;i++)h+=`<path d="M${-50+i*90} 0 L${80+i*70} 620" stroke="#fff" stroke-width="${i%3?3:7}" opacity=".7"/>`;
+ h+=`<path d="M0 250 C250 230 500 300 1000 260" stroke="#fff" stroke-width="9" opacity=".8" fill="none"/><path d="M0 560 C300 520 600 600 1000 540" stroke="#cfe0ef" stroke-width="40" opacity=".7" fill="none"/>`;
+ if(FANT){const O=orig();O.R.forEach(r=>{const pts=[BASE,...r.vis,...(OPC.volta?[BASE]:[])];h+=`<polyline points="${pts.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="#6d5d64" stroke-width="2.5" stroke-dasharray="7 6" opacity=".55"/>`})}
+ R.forEach(r=>{const dim=FOCO&&SELR&&r.id!==SELR;const pts=[BASE,...r.vis,...(OPC.volta?[BASE]:[])];h+=`<polyline points="${pts.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="${r.cor}" stroke-width="${dim?2:4}" opacity="${dim?.25:.9}" stroke-linejoin="round"/>`});
+ h+=`<polygon points="${BASE.x},${BASE.y-12} ${BASE.x-11},${BASE.y+8} ${BASE.x+11},${BASE.y+8}" fill="#3a0026"/><text x="${BASE.x+14}" y="${BASE.y+5}" font-size="11" font-weight="800" fill="#3a0026">Base</text>`;
+ R.forEach(r=>{const dim=FOCO&&SELR&&r.id!==SELR;r.vis.forEach((v,i)=>{const s1=SEL.has(v.id)||v.id===SELV;h+=`<g data-v="${v.id}" style="cursor:pointer" opacity="${dim?.35:1}">${v.late?`<circle cx="${v.x}" cy="${v.y}" r="15" fill="none" stroke="#8f1d2b" stroke-width="3"/>`:''}${s1?`<circle cx="${v.x}" cy="${v.y}" r="16" fill="#fbb040" fill-opacity=".5"/>`:''}<circle cx="${v.x}" cy="${v.y}" r="11" fill="${r.cor}" stroke="#fff" stroke-width="2"/><text x="${v.x}" y="${v.y+4}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">${i+1}</text>${v.pri?`<text x="${v.x+9}" y="${v.y-8}" font-size="12">⭐</text>`:''}${v.fix?`<text x="${v.x-20}" y="${v.y-6}" font-size="12">📌</text>`:''}</g>`})});
+ SEM.forEach(v=>{h+=`<g data-v="${v.id}" style="cursor:pointer"><circle cx="${v.x}" cy="${v.y}" r="10" fill="#fff" stroke="#6d5d64" stroke-width="2" stroke-dasharray="3 2"/><text x="${v.x}" y="${v.y+4}" text-anchor="middle" font-size="10" font-weight="800" fill="#6d5d64">?</text></g>`});
+ if(LR)h+=`<rect x="${Math.min(LR.x0,LR.x1)}" y="${Math.min(LR.y0,LR.y1)}" width="${Math.abs(LR.x1-LR.x0)}" height="${Math.abs(LR.y1-LR.y0)}" fill="#fbb040" fill-opacity=".15" stroke="#b36f00" stroke-dasharray="6 4"/>`;
+ s.innerHTML=h;const b=$('#bulk');b.style.display=SEL.size?'flex':'none';$('#bn').textContent=SEL.size+' visitas selecionadas';
+ $('#tLaco').classList.toggle('on',LACO);$('#tZonas').classList.toggle('on',ZONAS);$('#tFoco').classList.toggle('on',FOCO);$('#tCalor').classList.toggle('on',CALOR);$('#tFant').classList.toggle('on',FANT)}
+function right(){const r=R.find(x=>x.id===SELR);if(!r){$('#rp').innerHTML='<div class="det">Escolha uma rota.</div>';return}
+ $('#rp').innerHTML=`<div class="det"><h3><span class="sw" style="background:${r.cor}"></span>${r.veiculo}</h3>
+ <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap"><select title="Médico (habilidade)">${MED.map(m=>`<option ${m===r.med?'selected':''}>${m}</option>`)}</select><select title="Motorista" data-mot="${r.id}">${MOT.map(m=>`<option ${m===r.mot?'selected':''}>${m}</option>`)}</select></div>
+ <div style="display:flex;gap:6px;margin-top:6px;align-items:center;font-size:11.5px;color:var(--muted)">Turno <select data-ini="${r.id}">${[7,7.5,8,8.5,9].map(x=>`<option value="${x}" ${x===r.ini?'selected':''}>${hm(x)}</option>`)}</select>–<select data-fim="${r.id}">${[15,16,17,18].map(x=>`<option value="${x}" ${x===r.fim?'selected':''}>${hm(x)}</option>`)}</select>${r.pausa?'· almoço 12:00–12:45':''}</div>
+ <div class="stats"><div><b>${r.vis.length}</b><small>visitas</small></div><div><b>${r.km.toFixed(0)}</b><small>km</small></div><div><b>${hm(r.fimp)}</b><small>volta</small></div><div><b style="color:${r.late?'var(--bad)':'var(--ok)'}">${r.late}</b><small>fora janela</small></div></div>
+ <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="b" data-otr="${r.id}">⚡ Otimizar esta rota</button><button class="b" data-inv="${r.id}">⇅ Inverter</button><button class="b" data-eta="${r.id}">🕘 Recalcular horários</button></div>
+ <div style="font-size:11px;color:var(--muted);margin-top:6px">Arraste para mudar a ordem · 📌 fixa a posição na otimização · clique na duração para editar</div></div>
+ <ul class="vl" id="vl">${r.vis.map((v,i)=>`<li draggable="true" data-li="${v.id}" class="${v.id===SELV?'sel':''}"><span class="n" style="background:${r.cor}">${i+1}</span><div class="tx"><b>${v.pri?'⭐ ':''}${v.nome}</b><small>${v.bairro} · chega ${hm(v.cheg)} · sai ${hm(v.sai)}</small>${v.jan?`<span class="k ${v.late?'bad':'ok'}">janela ${hm(v.jan[0])}–${hm(v.jan[1])}${v.late?' · atraso '+Math.round((v.cheg-v.jan[1])*60)+' min':''}</span>`:''}${v.tags.map(t=>`<span class="k bl">${t}</span>`).join('')}</div><select class="dur" data-dur="${v.id}" title="Duração do atendimento">${[20,30,40,50,60,90].map(d=>`<option ${d===v.dur?'selected':''}>${d}</option>`)}</select><button class="lock ${v.fix?'on':''}" data-fix="${v.id}" title="Fixar posição">📌</button></li>`).join('')}</ul>`;
+ dnd()}
+function gantt(){if(CV){$("#gantt").innerHTML=compTabela();return}const H0=7,H1=18.5,W=100/(H1-H0),pos=h=>(h-H0)*W+'%';let h=`<div class="gh"><div style="padding:4px 10px;font-weight:800;font-size:11px;color:var(--muted)">LINHA DO TEMPO</div><div class="hrs">${Array.from({length:12},(_,i)=>`<span style="left:${pos(7+i)}">${String(7+i).padStart(2,'0')}h</span>`).join('')}</div></div>`;
+ R.forEach(r=>{let row='';let p=r.ini;r.vis.forEach((v,i)=>{if(v.jan)row+=`<div class="gw" style="left:${pos(v.jan[0])};width:calc(${(v.jan[1]-v.jan[0])*W}%)" title="janela"></div>`;row+=`<div class="gtr" style="left:${pos(p)};width:calc(${Math.max(0,v.cheg-p)*W}%)"></div>`;row+=`<div class="gb ${v.late?'late':''}" data-gv="${v.id}" data-gr="${r.id}" style="left:${pos(v.cheg)};width:calc(${v.dur/60*W}% - 1px);background:${r.cor};${v.id===SELV?'box-shadow:0 0 0 3px #fbb040':''}" title="${v.nome} · ${hm(v.cheg)}">${i+1}</div>`;p=v.sai});
+  if(r.pausa&&OPC.pausa)row+=`<div class="gbrk" style="left:${pos(r.pausa[0])};width:calc(${(r.pausa[1]-r.pausa[0])*W}%)">almoço</div>`;
+  row+=`<div class="gend" style="left:${pos(r.fim)}" title="fim do turno"></div>`;
+  h+=`<div class="gr" style="${r.id===SELR?'background:#fbf3f7':''}"><div class="nm" data-r="${r.id}" style="cursor:pointer"><span class="sw" style="background:${r.cor}"></span>${r.veiculo}${r.over?' <span class="k bad">+'+Math.round((r.fimp-r.fim)*60)+'min</span>':''}</div><div class="tl">${row}</div></div>`});
+ h+=`<div class="now" style="left:calc(190px + (100% - 190px) * ${(10.25-H0)/(H1-H0)})" title="agora"></div>`;
+ $('#gantt').innerHTML=h}
+function cmp(){const c=$('#cmp');if(!CMP){c.style.display='none';return}const T=tot();c.style.display='block';c.innerHTML=`<b>Simulação × SimpliRoute</b><table><tr><th></th><th>Atual</th><th>Simulação</th></tr><tr><td>Visitas em rota</td><td>${BASEK.vis}</td><td>${T.vis}</td></tr><tr><td>Km</td><td>${BASEK.km.toFixed(0)}</td><td>${T.km.toFixed(0)}</td></tr><tr><td>Horas em rota</td><td>${BASEK.h.toFixed(1)}</td><td>${T.h.toFixed(1)}</td></tr><tr><td>Fora da janela</td><td>${BASEK.late}</td><td>${T.late}</td></tr><tr><td>Turnos estourados</td><td>${BASEK.over}</td><td>${T.over}</td></tr></table>`}
+let CMP=false,LR=null,CV=false,FANT=false;
+function fundo(){let h='';for(let i=0;i<14;i++)h+=`<path d="M${-50+i*90} 0 L${80+i*70} 620" stroke="#fff" stroke-width="${i%3?3:7}" opacity=".7"/>`;return h+`<path d="M0 250 C250 230 500 300 1000 260" stroke="#fff" stroke-width="9" opacity=".8" fill="none"/><path d="M0 560 C300 520 600 600 1000 540" stroke="#cfe0ef" stroke-width="40" opacity=".7" fill="none"/>`}
+function desenha(RR,SS){let h=fundo();RR.forEach(r=>{const pts=[BASE,...r.vis,...(OPC.volta?[BASE]:[])];h+=`<polyline points="${pts.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="${r.cor}" stroke-width="3.5" opacity=".9" stroke-linejoin="round"/>`});
+ h+=`<polygon points="${BASE.x},${BASE.y-12} ${BASE.x-11},${BASE.y+8} ${BASE.x+11},${BASE.y+8}" fill="#3a0026"/>`;
+ RR.forEach(r=>r.vis.forEach((v,i)=>{h+=`${v.late?`<circle cx="${v.x}" cy="${v.y}" r="15" fill="none" stroke="#8f1d2b" stroke-width="3"/>`:''}<circle cx="${v.x}" cy="${v.y}" r="11" fill="${r.cor}" stroke="#fff" stroke-width="2"/><text x="${v.x}" y="${v.y+4}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">${i+1}</text>`}));
+ SS.forEach(v=>{h+=`<circle cx="${v.x}" cy="${v.y}" r="10" fill="#fff" stroke="#8f1d2b" stroke-width="2.5" stroke-dasharray="3 2"/><text x="${v.x}" y="${v.y+4}" text-anchor="middle" font-size="10" font-weight="800" fill="#8f1d2b">?</text>`});return h}
+const somaT=RR=>({km:RR.reduce((a,r)=>a+r.km,0),vis:RR.reduce((a,r)=>a+r.vis.length,0),late:RR.reduce((a,r)=>a+r.late,0),over:RR.filter(r=>r.over).length,h:RR.reduce((a,r)=>a+(r.fimp-r.ini),0)});
+const orig=()=>{const O=JSON.parse(JSON.stringify(ORIG));O.R.forEach(calc);return O};
+const dv=(a,b,f,menorMelhor=true)=>{const d=b-a;if(Math.abs(d)<.05)return'<span class="dv" style="color:var(--muted)">=</span>';const g=menorMelhor?d<0:d>0;return `<span class="dv ${g?'g':'r'}">${d>0?'+':''}${f(d)}</span>`};
+function compView(){const c=$('#cv');if(!CV){c.style.display='none';return}const O=orig(),T0=somaT(O.R),T1=tot();
+ const igual=JSON.stringify(O.R.map(r=>r.vis.map(v=>v.id)))===JSON.stringify(R.map(r=>r.vis.map(v=>v.id)))&&O.SEM.length===SEM.length&&Math.abs(T0.h-T1.h)<.01;
+ const k=(T,ref)=>`<span><b>${T.vis}</b> visitas${ref?dv(ref.vis,T.vis,d=>d.toFixed(0),false):''}</span><span><b>${T.km.toFixed(0)}</b> km${ref?dv(ref.km,T.km,d=>d.toFixed(0)):''}</span><span><b>${T.h.toFixed(1)}</b> h${ref?dv(ref.h,T.h,d=>d.toFixed(1)):''}</span><span><b>${T.late}</b> fora da janela${ref?dv(ref.late,T.late,d=>d.toFixed(0)):''}</span><span><b>${T.over}</b> turnos estourados${ref?dv(ref.over,T.over,d=>d.toFixed(0)):''}</span>`;
+ c.style.display='flex';c.innerHTML=`<div class="cvh"><b>Comparação lado a lado</b>${igual?'<span class="k pd">Ainda não há diferença: clique em ⚡ Otimizar… ou arraste visitas na rota</span>':'<span class="k ok">Simulação diferente do SimpliRoute</span>'}<span class="sp"></span><button class="b" id="cvx">✕ Fechar comparação</button></div>
+ <div class="cvg"><div class="cvp"><h4>Hoje no SimpliRoute</h4><div class="cvk">${k(T0)}</div><div class="mp"><svg viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet">${desenha(O.R,O.SEM)}</svg></div></div>
+ <div class="cvp"><h4>Simulação <span class="k bl">não gravada</span></h4><div class="cvk">${k(T1,T0)}</div><div class="mp"><svg viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet">${desenha(R,SEM)}</svg></div></div></div>`}
+function compTabela(){const O=orig();let h=`<table class="ct"><thead><tr><th>Rota</th><th>Visitas (hoje → simulação)</th><th>Km</th><th>Volta à base</th><th>Fora da janela</th><th>Mudanças na ordem</th></tr></thead><tbody>`;
+ R.forEach((r,i)=>{const o=O.R[i];const ord=r.vis.filter((v,j)=>o.vis[j]?.id!==v.id).length;const ent=r.vis.filter(v=>!o.vis.some(x=>x.id===v.id)).length;
+  h+=`<tr><td><span class="sw" style="background:${r.cor};display:inline-block;vertical-align:middle;margin-right:6px"></span><b>${r.veiculo}</b></td><td>${o.vis.length} → ${r.vis.length}${dv(o.vis.length,r.vis.length,d=>d.toFixed(0),false)}${ent?` <span class="k ok">+${ent} sem rota</span>`:''}</td><td>${o.km.toFixed(0)} → ${r.km.toFixed(0)}${dv(o.km,r.km,d=>d.toFixed(0))}</td><td>${hm(o.fimp)} → ${hm(r.fimp)}${dv(o.fimp*60,r.fimp*60,d=>Math.round(d)+' min')}</td><td>${o.late} → ${r.late}${dv(o.late,r.late,d=>d.toFixed(0))}</td><td>${ord?ord+' visitas mudaram de posição':'<span style="color:var(--muted)">igual</span>'}</td></tr>`});
+ return h+`</tbody></table>`}
+// ordem: arrastar na lista
+function dnd(){let src=null;document.querySelectorAll('#vl li').forEach(li=>{li.ondragstart=e=>{src=li.dataset.li;li.classList.add('drag')};li.ondragend=()=>li.classList.remove('drag');li.ondragover=e=>{e.preventDefault();li.classList.add('over')};li.ondragleave=()=>li.classList.remove('over');li.ondrop=e=>{e.preventDefault();li.classList.remove('over');const r=R.find(x=>x.id===SELR);const a=r.vis.findIndex(v=>v.id===src),b=r.vis.findIndex(v=>v.id===li.dataset.li);if(a<0||b<0||a===b)return;push();const [m]=r.vis.splice(a,1);r.vis.splice(b,0,m);toast('Ordem alterada · horários recalculados');render()}})}
+// otimização local (vizinho mais próximo + 2-opt) respeitando fixadas e janelas
+function otimiza(r,ids){const fixos=r.vis.map((v,i)=>v.fix?i:-1).filter(i=>i>=0);const livres=r.vis.filter(v=>!v.fix&&(!ids||ids.has(v.id)));const outros=r.vis.filter(v=>!v.fix&&ids&&!ids.has(v.id));
+ const ord=[];let p=BASE,pool=[...livres];while(pool.length){pool.sort((a,b)=>{const ja=OPC.jan&&a.jan?a.jan[1]*40:0,jb=OPC.jan&&b.jan?b.jan[1]*40:0;return dist(p,a)+ja-(dist(p,b)+jb)});const n=pool.shift();ord.push(n);p=n}
+ const res=[];let li=0;const rest=[...ord,...outros];for(let i=0;i<r.vis.length;i++){if(fixos.includes(i))res.push(r.vis[i]);else res.push(rest[li++])}r.vis=res}
+function melhorPos(v){let best=null;R.forEach(r=>{for(let i=0;i<=r.vis.length;i++){const t={...r,vis:[...r.vis.slice(0,i),v,...r.vis.slice(i)]};calc(t);const c=t.km*2+t.late*60+(t.over?120:0);if(!best||c<best.c)best={c,r,i}}});return best}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-r],[data-v],[data-ar],[data-gv],[data-fix],[data-otr],[data-inv],[data-eta],[data-melhor],[data-ba],[data-m],button');if(!t)return;const d=t.dataset;
+ if(d.t){TAB=d.t;render();return}
+ if(d.m){MODO=d.m;document.querySelectorAll('#modo button').forEach(b=>b.classList.toggle('on',b.dataset.m===MODO));if(MODO==='atual'){const s=snap();window._sim=s;const o=JSON.parse(JSON.stringify(ORIG));R=o.R;SEM=o.SEM}else if(window._sim){const o=JSON.parse(window._sim);R=o.R;SEM=o.SEM}render();return}
+ if(d.ar!==undefined&&t.classList.contains('alrt')){if(d.ar)SELR=d.ar;if(d.av)SELV=d.av;render();return}
+ if(d.gv){SELR=d.gr;SELV=d.gv;render();return}
+ if(d.v&&!LACO){const r=R.find(r=>r.vis.some(v=>v.id===d.v));if(r){SELR=r.id;SELV=d.v}else{TAB='sem'}render();return}
+ if(d.r){SELR=d.r;SELV=null;render();return}
+ if(d.fix){const v=R.flatMap(r=>r.vis).find(v=>v.id===d.fix);push();v.fix=!v.fix;render();return}
+ if(d.otr){push();otimiza(R.find(r=>r.id===d.otr));toast('Rota otimizada respeitando as visitas fixadas');render();return}
+ if(d.inv){push();const r=R.find(r=>r.id===d.inv);r.vis.reverse();toast('Ordem invertida');render();return}
+ if(d.eta){toast('Horários recalculados (ETC do SimpliRoute)');render();return}
+ if(d.melhor){const v=SEM.find(x=>x.id===d.melhor);const b=melhorPos(v);push();SEM=SEM.filter(x=>x!==v);b.r.vis.splice(b.i,0,v);SELR=b.r.id;SELV=v.id;toast(`Inserida em ${b.r.veiculo}, posição ${b.i+1}`);render();return}
+ if(d.ba){if(d.ba==='x'){SEL.clear()}else{push();const all=R.flatMap(r=>r.vis).filter(v=>SEL.has(v.id));if(d.ba==='fix')all.forEach(v=>v.fix=true);if(d.ba==='pri')all.forEach(v=>v.pri=true);if(d.ba==='jan')all.forEach(v=>v.jan=[9,12]);if(d.ba==='otim')R.forEach(r=>{if(r.vis.some(v=>SEL.has(v.id)))otimiza(r,SEL)});toast({fix:'Ordem fixada',pri:'Marcadas como prioridade',jan:'Janela 09:00–12:00 aplicada',otim:'Selecionadas reotimizadas'}[d.ba]);SEL.clear()}render();return}
+ if(t.id==='undo'&&H.length){F.push(snap());const o=JSON.parse(H.pop());R=o.R;SEM=o.SEM;render();return}
+ if(t.id==='redo'&&F.length){H.push(snap());const o=JSON.parse(F.pop());R=o.R;SEM=o.SEM;render();return}
+ if(t.id==='tLaco'){LACO=!LACO;render();return}if(t.id==='tZonas'){ZONAS=!ZONAS;render();return}if(t.id==='tFoco'){FOCO=!FOCO;render();return}if(t.id==='tCalor'){CALOR=!CALOR;render();return}
+ if(t.id==='cmpb'){CV=!CV;render();return}if(t.id==='cvx'){CV=false;render();return}if(t.id==='tFant'){FANT=!FANT;render();return}
+ if(t.id==='otim'){drawer(true);return}if(t.id==='fdr'){drawer(false);return}
+ if(t.id==='rodar'){push();R.forEach(r=>otimiza(r));if(OPC.todos||true){SEM.forEach(v=>{const b=melhorPos(v);b.r.vis.splice(b.i,0,v)});SEM=[]}drawer(false);toast('Otimização concluída · veja a comparação');CV=true;render();return}
+ if(t.id==='salvar'){toast('Protótipo: no real, grava ordem e horários no SimpliRoute e atualiza o app do médico');return}
+ if(t.id==='busca'){const q=prompt('Buscar paciente:','Sra.');if(!q)return;const v=R.flatMap(r=>r.vis.map(v=>({v,r}))).find(x=>x.v.nome.toLowerCase().includes(q.toLowerCase()));if(v){SELR=v.r.id;SELV=v.v.id;render()}return}
+ if(d.tg){OPC[d.tg]=!OPC[d.tg];drawer(true);render();return}
+});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(d.add){const v=SEM.find(x=>x.id===d.add),r=R.find(x=>x.id===t.value);if(!v||!r)return;push();SEM=SEM.filter(x=>x!==v);r.vis.push(v);SELR=r.id;SELV=v.id;toast('Adicionada ao fim da rota · use ⚡ para reordenar');render()}
+ if(d.dur){push();R.flatMap(r=>r.vis).find(v=>v.id===d.dur).dur=+t.value;render()}
+ if(d.ini){push();R.find(r=>r.id===d.ini).ini=+t.value;render()}if(d.fim){push();R.find(r=>r.id===d.fim).fim=+t.value;render()}
+ if(d.mot){R.find(r=>r.id===d.mot).mot=t.value;toast('Motorista trocado (vai para o SimpliRoute ao salvar)');render()}
+ if(t.id==='fmv'){OPC.fmv=+t.value;render()}});
+function drawer(on){const D=$('#drawer');D.classList.toggle('on',on);if(!on)return;const o=(k,t,s,api)=>`<div class="o"><button class="tg ${OPC[k]?'on':''}" data-tg="${k}"></button><div><b>${t}</b><small>${s}</small><div><code>${api}</code></div></div></div>`;
+ D.innerHTML=`<div style="display:flex;align-items:center"><h3>Otimizar o dia</h3><span class="sp"></span><button class="b" id="fdr">✕</button></div><p style="color:var(--muted);margin:0 0 8px">Opções do otimizador do SimpliRoute. Nada é gravado até você clicar em Salvar.</p>
+ ${o('jan','Respeitar janelas','Visita com janela só entra dentro do horário.','window_start / window_end')}
+ ${o('soft','Janela flexível','Se não couber, aceita atraso mínimo em vez de deixar sem rota.','enable_soft_window')}
+ ${o('bal','Equilibrar rotas','Divide visitas e horas de forma parecida entre os carros.','balance')}
+ ${o('volta','Voltar para a base','Desligado: a rota termina no último paciente.','open_ended')}
+ ${o('pausa','Pausa de almoço','Reserva 45 min entre 12:00 e 13:00 em cada carro.','rest_time_start / duration')}
+ ${o('todos','Usar todos os carros','Senão, o otimizador pode deixar carro parado.','all_vehicles')}
+ ${o('beauty','Rotas por região','Agrupa por bairro antes de montar as rotas (menos cruzamentos).','beauty / fmb')}
+ <div class="o"><span style="width:34px"></span><div style="flex:1"><b>Trânsito</b><small>Fator de velocidade: 1 = livre, 3 = pesado</small><div><input id="fmv" type="range" min="1" max="3" step=".5" value="${OPC.fmv}" style="width:100%"></div><code>fmv</code></div></div>
+ <div class="o"><span style="width:34px"></span><div><b>Também respeita</b><small>Habilidade do médico (skills), máximo de visitas por carro (max_visit), fim do turno (shift_end), prioridade (priority_level) e zonas (zones).</small></div></div>
+ <div style="display:flex;gap:6px;margin-top:12px"><button class="b s" id="rodar">⚡ Otimizar agora</button><button class="b" id="fdr2" onclick="drawer(false)">Cancelar</button></div>`}
+// laço
+const svg=$('#svg');const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+svg.addEventListener('mousedown',e=>{if(!LACO)return;const p=pt(e);LR={x0:p.x,y0:p.y,x1:p.x,y1:p.y};map()});
+svg.addEventListener('mousemove',e=>{const tip=$('#tip');const g=e.target.closest('g[data-v]');if(g&&!LR){const v=[...R.flatMap(r=>r.vis),...SEM].find(x=>x.id===g.dataset.v);const r=R.find(r=>r.vis.includes(v));const box=$('#map').getBoundingClientRect();tip.style.display='block';tip.style.left=(e.clientX-box.left+14)+'px';tip.style.top=(e.clientY-box.top+10)+'px';tip.innerHTML=`<b>${v.nome}</b><br>${v.bairro}${r?` · ${r.veiculo} · ${r.vis.indexOf(v)+1}ª visita<br>chega ${hm(v.cheg)} · ${v.dur} min`:' · sem rota'}${v.jan?`<br>janela ${hm(v.jan[0])}–${hm(v.jan[1])}`:''}`}else tip.style.display='none';
+ if(!LR)return;const p=pt(e);LR.x1=p.x;LR.y1=p.y;map()});
+window.addEventListener('mouseup',()=>{if(!LR)return;const [a,b]=[Math.min(LR.x0,LR.x1),Math.max(LR.x0,LR.x1)],[c,d]=[Math.min(LR.y0,LR.y1),Math.max(LR.y0,LR.y1)];SEL=new Set(R.flatMap(r=>r.vis).filter(v=>v.x>=a&&v.x<=b&&v.y>=c&&v.y<=d).map(v=>v.id));LR=null;render()});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){$('#undo').click();e.preventDefault()}if((e.ctrlKey||e.metaKey)&&e.key==='y'){$('#redo').click();e.preventDefault()}if((e.ctrlKey||e.metaKey)&&e.key==='k'){$('#busca').click();e.preventDefault()}});
+render();
+</script></body></html>
