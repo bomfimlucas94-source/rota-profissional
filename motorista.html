@@ -209,7 +209,7 @@ async function carregaRota(){S.rotaErr='';carregaCampos();try{const r=await api(
 async function carregaTicket(){try{const r=await rpc('mot_ticket',{p_token:S.token});if(r&&r.ok){S.tk=r;if(S.etapa==='pronto'&&S.aba==='hoje')render()}}catch(e){}}
 setInterval(()=>{if(S.token&&S.etapa==='pronto'&&!document.hidden)carregaTicket()},10*60000);
 /* item crítico na inspeção: o carro fica bloqueado até a Logística liberar pela Central */
-const BLOQ=t=>!!(t&&(t.critico||t.inspecao_id==='local')&&!t.liberado_em);
+const BLOQ=t=>false; /* defeitos da inspeção não bloqueiam mais o carro: viram relatório de manutenção na Central */
 async function verLib(){try{const r=await api('estado');if(r&&r.turno){const era=BLOQ(S.turno);S.turno=r.turno;if(era&&!BLOQ(S.turno)){toast('Carro liberado pela Logística.');return true}return !BLOQ(S.turno)}}catch(e){}return false}
 setInterval(async()=>{if(!S.token||S.etapa!=='pronto'||document.hidden||!BLOQ(S.turno)||S.busy)return;if(await verLib())render()},20000);
 // na tela de inspeção: se a Logística liberar pela Central, o app segue sozinho
@@ -480,13 +480,13 @@ function render(){
   document.querySelectorAll('[data-obs]').forEach(t=>t.oninput=()=>{S.resp[t.dataset.obs].obs=t.value;const b=document.querySelector('.foot .btn.sun');if(b)b.disabled=!secCompleta(S.sec)||S.busy});return}
  if(S.etapa==='pronto'){const t=S.turno||{};const def=t.defeitos||[];
   h=topo(PT('Plantão iniciado às ')+hm(t.entrou_em));h+='<main>'+pushCard();
-  if(BLOQ(t))h+=t.critico?`<div class="msg bad" role="alert"><b>Item crítico com problema.</b> Não saia com o carro antes de falar com a logística. Se a Logística liberar, o app atualiza sozinho.</div>`:`<div class="msg pend" role="alert"><b>Aguardando a Logística.</b> O Geotab não aceitou a inspeção deste carro (defeito de inspeção anterior sem reparo). Sua inspeção ficou salva; quando a Logística liberar, o app atualiza sozinho.</div>`;
+  if(t.critico&&!t.liberado_em)h+=`<div class="msg pend" role="status"><b>Item crítico registrado.</b> A Logística já vê o problema no relatório de manutenção e vai programar o conserto. Se o carro não estiver seguro para rodar, ligue para a Logística antes de sair.</div>`;
   else if(t.liberado_em)h+=`<div class="msg ok" role="status"><b>Liberado pela Logística</b>${t.liberado_por?' · '+esc(String(t.liberado_por).split(' ')[0]):''} às ${hm(t.liberado_em)}. Pode seguir a rota.${t.liberacao_obs?' '+esc(t.liberacao_obs):''} O problema continua registrado para a manutenção.</div>`;
   if(TERC())h+=`<div class="card"><h2>Seu carro</h2><span style="font-size:24px;font-weight:800;letter-spacing:.04em">${esc(t.placa||'')}</span><ul class="dl"><li><span class="chk">✓</span><span><b>${PT('Plantão iniciado às ')}${hm(t.entrou_em)}</b> · carro próprio${S.empresa?' · '+esc(S.empresa):''}</span></li></ul></div>${gpsCard()}`;
   else h+=`<div class="card"><h2>Seu carro</h2><span style="font-size:24px;font-weight:800;letter-spacing:.04em">${esc(t.placa||'')}</span>
    <ul class="dl"><li><span class="chk">✓</span><span><b>Entrou no carro às ${hm(t.entrou_em)}</b> · registrado no Geotab pelo app</span></li>
    <li><span class="chk${def.length?' w':''}">${def.length?'!':'✓'}</span><span><b>Inspeção às ${hm(t.inspecao_em)}</b>${t.inspecao_id==='local'?' · salva no Minha Rota (Geotab não aceitou)':t.inspecao_id==='central'?' · liberada pela Logística':''} · ${def.length?def.length+(def.length>1?' problemas registrados':' problema registrado'):'tudo OK'}</span></li></ul>
-   ${def.length?`<ul class="dl">${def.map(d=>`<li><span class="chk ${d.critico?'r':'w'}">!</span><span><b>${esc(d.nome)}</b>${d.critico?' (crítico)':''} · ${esc(d.obs)}${d.foto?` · <a href="${esc(d.foto)}" target="_blank" rel="noopener">ver foto</a>`:''}</span></li>`).join('')}</ul><p class="meta">A logística e a manutenção veem esses problemas no Geotab.</p>`:''}</div>`;
+   ${def.length?`<ul class="dl">${def.map(d=>`<li><span class="chk ${d.critico?'r':'w'}">!</span><span><b>${esc(d.nome)}</b>${d.critico?' (crítico)':''} · ${esc(d.obs)}${d.foto?` · <a href="${esc(d.foto)}" target="_blank" rel="noopener">ver foto</a>`:''}</span></li>`).join('')}</ul><p class="meta">Pode seguir a rota. A Logística vê esses problemas no relatório de manutenção e programa o conserto.</p>`:''}</div>`;
   h+=`   ${TERC()?'':tkHtml()}
    ${(S.chat.rotas||[]).filter(x=>!x.amanha).map(x=>`<div class="card" style="gap:6px"><h2>Profissional de hoje</h2><span style="font-size:18px;font-weight:800">${esc(x.profissional)}</span><p class="meta">${esc(x.especialidade||'')}${x.prev_inicio?' · saída prevista '+esc(x.prev_inicio):''}</p><button class="btn wine" type="button" data-aba="chat">Conversa${+x.nao_lidas?' · '+x.nao_lidas+(+x.nao_lidas>1?' novas':' nova'):''}</button></div>`).join('')}
    ${rotaHtml(t)}
