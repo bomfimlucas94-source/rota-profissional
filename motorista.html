@@ -82,6 +82,7 @@ dialog .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .vis .o.ok{background:var(--ok);color:#fff}.vis .o.bad{background:var(--bad);color:#fff}
 .vis .t{flex:1;min-width:0}.vis .t b{display:block;font-size:14.5px}.vis .t small{display:block;font-size:12.5px;color:var(--wine);margin-top:2px}
 .vis .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nav2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.nav2 .btn{padding-left:4px;padding-right:4px}
 .vis .acts .btn{min-height:44px;font-size:14px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .seg button{min-height:52px;border-radius:12px;border:1px solid var(--warm);background:#fff;font-weight:800;font-size:15px;color:var(--ink);cursor:pointer}
@@ -406,8 +407,9 @@ function rotaHtml(t){
    if(r.status==='started'&&!k){
     const lc=locConf(v),dst=lc||(v.lat!=null?v:null);
     const nav=dst?`https://www.google.com/maps/dir/?api=1&destination=${dst.lat},${dst.lng}`:'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(v.endereco);
-    if(lc)h+=`<p class="msg ok" style="margin:0;font-size:13px">📍 A Central corrigiu a localização desta casa. O Navegar já leva ao ponto certo.${lc.nota?'<br>Referência: '+esc(lc.nota):''}</p>`;
-    h+=`<div class="acts"><a class="btn line" href="${esc(nav)}" target="_blank" rel="noopener">Navegar</a>${v.checkin?`<button class="btn wine" type="button" data-a="fvisita" data-v="${esc(v.id)}">Finalizar visita</button>`:at?`<button class="btn wine" type="button" data-a="checkin" data-v="${esc(v.id)}"${S.busy?' disabled':''}>Cheguei</button>`:`<button class="link" type="button" data-a="checkin" data-fora="1" data-v="${esc(v.id)}"${S.busy?' disabled':''} style="align-self:center">Atender fora da ordem</button>`}</div>`;
+    const waze=dst?`https://waze.com/ul?ll=${dst.lat},${dst.lng}&navigate=yes`:'https://waze.com/ul?q='+encodeURIComponent(v.endereco)+'&navigate=yes';
+    if(lc)h+=`<p class="msg ok" style="margin:0;font-size:13px">📍 A Central corrigiu a localização desta casa. O Waze e o Maps já levam ao ponto certo.${lc.nota?'<br>Referência: '+esc(lc.nota):''}</p>`;
+    h+=`<div class="acts"><div class="nav2"><a class="btn line" href="${esc(waze)}" target="_blank" rel="noopener" aria-label="Navegar pelo Waze">Waze</a><a class="btn line" href="${esc(nav)}" target="_blank" rel="noopener" aria-label="Navegar pelo Google Maps">Maps</a></div>${v.checkin?`<button class="btn wine" type="button" data-a="fvisita" data-v="${esc(v.id)}">Finalizar visita</button>`:at?`<button class="btn wine" type="button" data-a="checkin" data-v="${esc(v.id)}"${S.busy?' disabled':''}>Cheguei</button>`:`<button class="link" type="button" data-a="checkin" data-fora="1" data-v="${esc(v.id)}"${S.busy?' disabled':''} style="align-self:center">Atender fora da ordem</button>`}</div>`;
     if(v.checkin){const en=S.locs&&S.locs.enviados[String(v.id)];
      h+=en?`<p class="msg pend" style="margin:0;font-size:13px">📍 Localização enviada às ${hm(en.em)} · ${en.status==='aplicada'?'corrigida pela Central':en.status==='recusada'?'a Central manteve o endereço':'aguardando a Central'}</p>`
       :`<button class="link" type="button" data-a="locabrir" data-v="${esc(v.id)}" style="align-self:flex-start;text-align:left">📍 O endereço está errado? Enviar a localização da casa</button>`}}
