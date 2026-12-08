@@ -1679,8 +1679,8 @@ function rtEngine(d,ord,opt){const V=new Map(d.rota.visitas.map(v=>[String(v.id)
  const rk=new Map(P.map(o=>[String(o.id),!!opt.reg.risco&&ehRisco(o.id)]));
  const monta=A=>{const out=[];let k=0;P.forEach((o,i)=>{out[i]=fixo[i]?o:A[k++]});return out};
  /* custo em "minutos equivalentes": tempo total de rota + atraso fora da janela (x10) + risco tarde (x0,25 por minuto até chegar) + ordem histórica invertida (0,3 por par) */
- const custo=A=>{const O=monta(A),e=rtEst(d,all.slice(0,ini).concat(O));let c=(e.fim-e.t0)+10*e.atr;
-  if(opt.reg.risco)O.forEach(o=>{if(rk.get(String(o.id)))c+=0.25*Math.max(0,e.ch[o.id]-e.t0)});
+ const custo=A=>{const O=monta(A),e=rtEst(d,all.slice(0,ini).concat(O));let c=(e.fim-e.t0)+(opt.wj==null?10:opt.wj)*e.atr;
+  if(opt.reg.risco)O.forEach(o=>{if(rk.get(String(o.id)))c+=(opt.wr==null?0.25:opt.wr)*Math.max(0,e.ch[o.id]-e.t0)});
   if(hr.size){const L=O.map(hk).filter(k=>k>=0);let inv=0;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++)if(L[i]>L[j])inv++;c+=0.3*inv}
   return c};
  const F0=P.filter((o,i)=>!fixo[i]);let F=F0.slice();const c0=custo(F0);let cb=c0;
@@ -1702,11 +1702,27 @@ function rtEngine(d,ord,opt){const V=new Map(d.rota.visitas.map(v=>[String(v.id)
 /* garante que as zonas de risco dos pacientes já foram consultadas (para montar sem abrir a rota) */
 async function znGarante(vis){const P=(vis||[]).filter(v=>v.lat!=null&&v.lng!=null&&isFinite(+v.lat)&&+v.lat!==0&&!(String(v.id) in ZN)).map(v=>({id:String(v.id),lat:+v.lat,lng:+v.lng}));if(!P.length)return;
  try{const r=await rpc('eq_sr_zonas_de',{p_token:S.token,p_pontos:P});if(r.ok){const z=r.zonas||{};P.forEach(p=>{const x=z[p.id];ZN[p.id]=x||null;if(x&&x.risco===false)AR.ign.add(x.tipo)})}}catch(e){}}
-function rtMontar(){if(!AJ.d)return;const lock=rtLockSet(RT.sel);
- const m=rtEngine(AJ.d,AJ.ord,{reg:RTR,lock,ult:rtUlt(RT.sel)});
- const mudou=m.ord.some((o,i)=>String(o.id)!==String(AJ.ord[i].id)||o.de!==AJ.ord[i].de||o.ate!==AJ.ord[i].ate);
- if(!mudou){RT.res={stats:m.stats,nada:true,em:Date.now()};render();toast('As regras escolhidas não mudam nada nesta rota.');return}
- AJ.ord=m.ord;m.nolst.forEach(id=>{if(!AJ.nolst.includes(id))AJ.nolst.push(id)});RT.res={stats:m.stats,em:Date.now()};ajMexeu();render();ajSimular()}
+/* testa vários pesos no motor e deixa o próprio SimpliRoute dizer qual proposta é melhor; só vale se for melhor que o plano atual */
+async function rtBusca(d,ord,lock,ult,route,n){const cands=[{wj:10,wr:.25},{wj:3,wr:.25},{wj:3,wr:0},{wj:1,wr:0}].slice(0,n||4);
+ const vistos=new Set(),L=[];
+ for(const w of cands){const m=rtEngine(d,ord,{reg:RTR,lock,ult,wj:w.wj,wr:w.wr});const k=m.ord.map(o=>o.id+'|'+o.de+'|'+o.ate).join(',');if(vistos.has(k))continue;vistos.add(k);L.push(m)}
+ const orig=ord.map(o=>o.id+'|'+o.de+'|'+o.ate).join(',');let base=null,melhor=null;
+ for(const m of L){const k=m.ord.map(o=>o.id+'|'+o.de+'|'+o.ate).join(',');if(k===orig&&!m.nolst.length)continue;
+  let sim=null;try{const r=await ajApi('simular',{route,visitas:m.ord.map(o=>({id:o.id,de:o.de,ate:o.ate,duracao:+o.duracao}))});if(r.ok)sim=r}catch(e){if(e.message==='sessao')throw e}
+  if(!sim)continue;if(!base)base=sim.atual;
+  const fim=ajMin(sim.fim),atr=+sim.atrasos||0;m.sim=sim;m.fim=fim;m.atr=atr;
+  if(!melhor||atr<melhor.atr||(atr===melhor.atr&&fim<melhor.fim))melhor=m}
+ if(!base)return{erro:'O SimpliRoute não calculou as propostas agora. Tente de novo.'};
+ const f0=ajMin(base.fim),a0=base.atrasos!=null?+base.atrasos:(d.rota.visitas.filter(v=>!v.feita&&v.ate&&v.eta&&ajMin(v.eta)>ajMin(v.ate)).length);
+ const e0=rtEst(d,ord);melhor&&(melhor.stats.sim0={fim:base.fim,atr:a0,esp:base.espera_total||0});
+ if(!melhor||melhor.atr>a0||melhor.fim>=f0-1)return{nada:true,base,melhor};
+ return{m:melhor,base}}
+async function rtMontar(){if(!AJ.d||AJ.busy)return;const lock=rtLockSet(RT.sel);AJ.busy='montar';AJ.err='';render();
+ try{const x=await rtBusca(AJ.d,AJ.ord,lock,rtUlt(RT.sel),RT.sel,4);AJ.busy='';
+  if(x.erro){AJ.err=x.erro;render();return}
+  if(x.nada){RT.res={nada:true,sim:x.melhor&&x.melhor.sim,base:x.base,em:Date.now()};render();return}
+  const m=x.m;AJ.ord=m.ord;m.nolst.forEach(id=>{if(!AJ.nolst.includes(id))AJ.nolst.push(id)});RT.res={stats:m.stats,em:Date.now()};ajMexeu();AJ.sim=m.sim;AJ.ok=true;render()}
+ catch(e){AJ.busy='';if(e.message!=='sessao')AJ.err=e.message;render()}}
 function rtPreparo(u,nj,P,fin){const risco=P.map(o=>({o,v:ajV(o.id)})).filter(x=>x.v&&arDe(x.v));const nr=risco.length,lock=rtLockSet(RT.sel);
  const ini=AJ.ord.length-P.length,jaNoComeco=nr&&risco.every(x=>AJ.ord.indexOf(x.o)-ini<nr);
  const semHist=RT.eq==='medica'?P.filter(o=>!ajCad(o.id).hist).length:0;
@@ -1722,8 +1738,8 @@ function rtPreparo(u,nj,P,fin){const risco=P.map(o=>({o,v:ajV(o.id)})).filter(x=
  return `<div class="rtprep"><div class="rtph">Diagnóstico</div><div class="rtdgs">${dg}</div>
   <div class="rtph">Regras da proposta</div><div class="rtrgs">${ck('jan','📋 Respeitar janelas do cadastro <small>(aplica e evita atraso)</small>',fin)}${ck('risco','⚠ Antecipar áreas de risco <small>(só se custar pouco km/tempo)</small>',fin)}${ck('hist','🕘 Preferir a ordem do último atendimento <small>(desempate)</small>',!u,u?'':'Sem rota anterior parecida')}</div>
   <p class="rtprio">A proposta busca o <b>menor tempo e o menor km</b>, partindo da 1ª visita pendente. Janela fora do horário pesa muito; área de risco e ordem do último atendimento só entram quando quase não aumentam o percurso. Visitas 📌 não mudam.</p>
-  <div class="rtmt"><button class="btn wine sm" type="button" data-rtprop="1"${AJ.busy||fin||P.length<2&&!nj?' disabled':''}>Montar proposta</button>${lock.size?`<small>${lock.size} ${lock.size===1?'fixada':'fixadas'} 📌</small>`:'<small>Use 📌 para fixar uma visita: nenhuma regra mexe nela.</small>'}</div>
-  ${r?`<div class="rtres3">${RT.res.nada?'Nada a mudar com estas regras.':`Proposta montada: <b>${r.moveu||0}</b> ${r.moveu===1?'visita mudou':'visitas mudaram'} de lugar · distância <b>${(Math.round(r.km0*10)/10).toLocaleString('pt-BR')} → ${(Math.round(r.km1*10)/10).toLocaleString('pt-BR')} km</b> (estim.) · fora da janela <b>${r.atr0} → ${r.atr1}</b>${r.jan?` · ${r.jan} janela${r.jan===1?'':'s'} do cadastro aplicada${r.jan===1?'':'s'}`:''}${r.fixas?` · ${r.fixas} fixada${r.fixas===1?'':'s'}`:''}`}</div>`:pr&&!r?`<div class="rtres3">Proposta do lote pronta e aplicada abaixo.</div>`:''}</div>`}
+  <div class="rtmt"><button class="btn wine sm" type="button" data-rtprop="1"${AJ.busy||fin||P.length<2&&!nj?' disabled':''}>${AJ.busy==='montar'?'Testando no SimpliRoute…':'Montar proposta'}</button>${lock.size?`<small>${lock.size} ${lock.size===1?'fixada':'fixadas'} 📌</small>`:'<small>Use 📌 para fixar uma visita: nenhuma regra mexe nela.</small>'}</div>
+  ${r?`<div class="rtres3">${RT.res.nada?`Nenhuma proposta ficou melhor que o plano do SimpliRoute${RT.res.base?` (volta ${esc(RT.res.base.fim)})`:''}${RT.res.sim?`: a melhor testada voltaria às ${esc(RT.res.sim.fim)} com ${RT.res.sim.atrasos||0} fora da janela`:''}. Mantive o plano original.`:`Proposta montada: <b>${r.moveu||0}</b> ${r.moveu===1?'visita mudou':'visitas mudaram'} de lugar · distância <b>${(Math.round(r.km0*10)/10).toLocaleString('pt-BR')} → ${(Math.round(r.km1*10)/10).toLocaleString('pt-BR')} km</b> (estim.) · fora da janela <b>${r.atr0} → ${r.atr1}</b>${r.jan?` · ${r.jan} janela${r.jan===1?'':'s'} do cadastro aplicada${r.jan===1?'':'s'}`:''}${r.fixas?` · ${r.fixas} fixada${r.fixas===1?'':'s'}`:''}`}</div>`:pr&&!r?`<div class="rtres3">Proposta do lote pronta e aplicada abaixo.</div>`:''}</div>`}
 /* comparativo: plano do SimpliRoute × sua versão */
 function rtComp(){if(!AJ.d)return'';const d=AJ.d,mud=ajMudou();if(!mud)return'';
  const a=rtEst(d,d.rota.visitas.map(v=>({id:v.id,de:v.de,ate:v.ate,duracao:v.duracao}))),b=rtEst(d,AJ.ord),sim=AJ.sim,sa=sim&&sim.atual;
@@ -1748,18 +1764,19 @@ async function rtLote(){if(RT.lote||!RT.plano)return;const L=rtRotas().filter(r=
  if(RT.sel)rtFechar();RT.lote={n:0,tot:L.length};render();
  for(const r of L){try{AJ.data=RT.data;const x=await ajApi('carregar',{route:r.id,equipe:RT.eq});if(!x.ok)throw new Error(x.erro||'carregar');
    await znGarante(x.rota.visitas);const ord=x.rota.visitas.map(v=>({id:v.id,de:v.de,ate:v.ate,duracao:v.duracao}));
-   const m=rtEngine(x,ord,{reg:RTR,lock:RT.locks[r.id]||new Set(),ult:rtUlt(r.id)});
-   let sim=null;try{const s=await ajApi('simular',{route:r.id,visitas:m.ord.map(o=>({id:o.id,de:o.de,ate:o.ate,duracao:+o.duracao}))});if(s.ok)sim=s}catch(e){if(e.message==='sessao')throw e}
-   RT.props[r.id]={ord:m.ord,stats:m.stats,nolst:m.nolst,sim,antes:rtEst(x,ord),depois:rtEst(x,m.ord),ids:x.rota.visitas.map(v=>String(v.id)).join(','),at:Date.now()}}
+   const y=await rtBusca(x,ord,RT.locks[r.id]||new Set(),rtUlt(r.id),r.id,3);const ids=x.rota.visitas.map(v=>String(v.id)).join(',');
+   if(y.erro)throw new Error(y.erro);
+   if(y.nada)RT.props[r.id]={nada:true,at:Date.now(),ids};
+   else RT.props[r.id]={ord:y.m.ord,stats:y.m.stats,nolst:y.m.nolst,sim:y.m.sim,antes:rtEst(x,ord),depois:rtEst(x,y.m.ord),ids,at:Date.now()}}
   catch(e){if(e.message==='sessao'){RT.lote=null;return}RT.props[r.id]={erro:e.message,at:Date.now()}}
   RT.lote.n++;render()}
- RT.lote=null;render();const ok=Object.values(RT.props).filter(p=>p&&!p.erro).length;toast(`${ok} ${ok===1?'proposta pronta':'propostas prontas'}. Abra cada rota para conferir e enviar.`)}
+ RT.lote=null;render();const ok=Object.values(RT.props).filter(p=>p&&!p.erro&&!p.nada).length;toast(`${ok} ${ok===1?'proposta melhor que o plano':'propostas melhores que o plano'}. Abra cada rota para conferir e enviar.`)}
 /* ao abrir uma rota que já tem proposta do lote, aplica a proposta */
-function rtAplicaProp(id){const p=RT.props[id];if(!p||p.erro||!AJ.d||RT.sel!==id||Date.now()-p.at>30*60e3)return;
+function rtAplicaProp(id){const p=RT.props[id];if(!p||p.erro||p.nada||!AJ.d||RT.sel!==id||Date.now()-p.at>30*60e3)return;
  if(AJ.d.rota.visitas.map(v=>String(v.id)).join(',')!==p.ids)return;if(AJ.ord.length!==p.ord.length||ajMudou())return;
  if(!p.ord.some((o,i)=>String(o.id)!==String(AJ.ord[i].id)||o.de!==AJ.ord[i].de||o.ate!==AJ.ord[i].ate))return;
  AJ.ord=p.ord.map(o=>({...o}));AJ.nolst=(p.nolst||[]).slice();RT.res={stats:p.stats,em:p.at};ajMexeu();render();ajSimular()}
-const rtSemaforo=r=>{const p=RT.props[r.id];if(p&&p.erro)return['bad','não montou'];if(p&&!p.erro){const a=p.sim&&p.sim.atrasos!=null?+p.sim.atrasos:p.depois.natr;return a?['warn',`proposta com ${a} fora da janela`]:['ok','proposta pronta · sem atrasos']}return['','']};
+const rtSemaforo=r=>{const p=RT.props[r.id];if(p&&p.erro)return['bad','não montou'];if(p&&p.nada)return['ok','plano atual já é o melhor'];if(p&&!p.erro){const a=p.sim&&p.sim.atrasos!=null?+p.sim.atrasos:p.depois.natr;return a?['warn',`proposta com ${a} fora da janela`]:['ok','proposta pronta · sem atrasos']}return['','']};
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-rtprop],[data-rtlock],[data-rtlote]');if(!b)return;e.stopPropagation();const d=b.dataset;
  if(d.rtprop){rtMontar();return}
  if(d.rtlote){rtLote();return}
