@@ -1750,7 +1750,7 @@ function rtAplicaProp(id){const p=RT.props[id];if(!p||p.erro||!AJ.d||RT.sel!==id
  if(AJ.d.rota.visitas.map(v=>String(v.id)).join(',')!==p.ids)return;if(AJ.ord.length!==p.ord.length||ajMudou())return;
  if(!p.ord.some((o,i)=>String(o.id)!==String(AJ.ord[i].id)||o.de!==AJ.ord[i].de||o.ate!==AJ.ord[i].ate))return;
  AJ.ord=p.ord.map(o=>({...o}));AJ.nolst=(p.nolst||[]).slice();RT.res={stats:p.stats,em:p.at};ajMexeu();render();ajSimular()}
-const rtSemaforo=r=>{const p=RT.props[r.id];if(p&&p.erro)return['bad','não montou'];const f=rtFora(r);if(p&&!p.erro){const a=p.sim&&p.sim.atrasos!=null?+p.sim.atrasos:p.depois.natr;return a?['warn',`proposta com ${a} fora da janela`]:['ok','proposta pronta · sem atrasos']}return f?['bad',`${f} fora da janela`]:['','']};
+const rtSemaforo=r=>{const p=RT.props[r.id];if(p&&p.erro)return['bad','não montou'];if(p&&!p.erro){const a=p.sim&&p.sim.atrasos!=null?+p.sim.atrasos:p.depois.natr;return a?['warn',`proposta com ${a} fora da janela`]:['ok','proposta pronta · sem atrasos']}return['','']};
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-rtprop],[data-rtlock],[data-rtlote]');if(!b)return;e.stopPropagation();const d=b.dataset;
  if(d.rtprop){rtMontar();return}
  if(d.rtlote){rtLote();return}
