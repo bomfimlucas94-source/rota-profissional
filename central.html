@@ -327,7 +327,8 @@ body.cl main{max-width:none;padding:16px 24px 40px}
 .rtdgs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.rtdg{font-size:12px;border-radius:999px;padding:3px 10px;border:1px solid var(--warm);background:#fff}.rtdg.ok{color:#256b3a;border-color:#b7dfc3;background:#f1faf4}.rtdg.warn{color:#8a5a00;border-color:#ecd49a;background:#fff8e6}.rtdg.bad{color:#9a1f1f;border-color:#efb4b4;background:#fff1f1}.rtdg.info{color:#35506b;border-color:#c5d6e6;background:#f2f7fb}
 .rtrgs{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}.rtrg{font-size:13px;display:flex;gap:8px;align-items:center}.rtrg small{color:var(--muted)}.rtrg.off{opacity:.5}.rtprio{font-size:12px;color:var(--muted);margin:2px 0 10px}.rtmt{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rtmt small{color:var(--muted)}.rtres3{margin-top:10px;font-size:13px;background:#f1faf4;border:1px solid #b7dfc3;border-radius:10px;padding:8px 10px}
 .rtcomp{background:#fff;border:1px solid var(--warm);border-radius:12px;padding:10px 12px;margin:10px 0}.rtcomp h4{margin:0 0 6px;font-size:13px}.rtcomp table{width:100%;border-collapse:collapse;font-size:13px}.rtcomp th,.rtcomp td{text-align:left;padding:4px 6px;border-bottom:1px solid #f0e8e0}.rtcomp th{font-weight:600;color:var(--muted)}.rtmelhor{color:#256b3a;font-weight:700}.rtpior{color:#9a1f1f;font-weight:700}.rtmv{font-size:12px;margin:8px 0 4px}.rtcomp small{color:var(--muted)}
-.rtpin{cursor:pointer;background:#fff}.rtpin.on{background:#fff3cf;border-color:#e0b64a}.rtv.fix{box-shadow:inset 3px 0 0 #e0b64a}.rtlote{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}.rtlote small{color:var(--muted);font-size:12px}.rtsem.ok{color:#256b3a}.rtsem.warn{color:#8a5a00}.rtsem.bad{color:#9a1f1f}
+.rtfix{cursor:pointer;background:#fff}.rtfix.on{background:#fff3cf;border-color:#e0b64a}.rtv.fix{box-shadow:inset 3px 0 0 #e0b64a}.rtlote{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}.rtlote small{color:var(--muted);font-size:12px}.rtsem.ok{color:#256b3a}.rtsem.warn{color:#8a5a00}.rtsem.bad{color:#9a1f1f}
+.rtend{background:#fbf7f1;border:1px solid var(--warm);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12.5px;display:flex;flex-direction:column;gap:6px}.rtendat{color:var(--muted)}.rtendbus{display:flex;gap:6px}.rtendbus input{flex:1;min-width:0;padding:7px 9px;border:1px solid var(--warm);border-radius:8px}.rtendl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}.rtendl .lnk{text-align:left}.rtendl .lnk.on{font-weight:700}.rtendsel{background:#f1faf4;border:1px solid #b7dfc3;border-radius:8px;padding:6px 8px}.rtendbt{display:flex;gap:8px}.rtnew{font-size:26px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 .rtfun{background:#fff;border:1px dashed var(--warm);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--muted)}.rtfun b{color:var(--ink)}
 .rtprep{flex:none;margin:8px 10px 6px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
 .rtph{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:8px 12px 4px}
@@ -1259,7 +1260,8 @@ function rtCards(){const R=AJ.d.rota,P=AJ.d.pedidos||[],sim=AJ.sim,sv=sim?new Ma
   const ed=RT.edJ===String(v.id)&&!v.feita;
   const fx=rtLockSet(RT.sel).has(String(v.id));
   let chips=v.feita?(v.de||v.ate?`<span class="rtk">🕑 ${esc(v.de)}–${esc(v.ate)}</span>`:''):`<button type="button" class="rtk rtkj${mudJ?' mud':''}" data-rtjan="${v.id}" aria-expanded="${ed}" title="Editar janela e duração">🕑 ${jtxt}${+o.duracao!==30?` · ${o.duracao} min`:''} ✎</button>`;
-  if(!v.feita)chips+=`<button type="button" class="rtk rtpin${fx?' on':''}" data-rtlock="${v.id}" aria-pressed="${fx}" title="${fx?'Fixada: nenhuma regra mexe nesta visita. Clique para soltar':'Fixar esta visita na posição atual'}">📌${fx?' fixada':''}</button>`;
+  if(!v.feita)chips+=`<button type="button" class="rtk rtfix${fx?' on':''}" data-rtlock="${v.id}" aria-pressed="${fx}" title="${fx?'Fixada: nenhuma regra mexe nesta visita. Clique para soltar':'Fixar esta visita na posição atual'}">📌${fx?' fixada':''}</button>`;
+  if(!v.feita)chips+=`<button type="button" class="rtk" data-rtend="${v.id}" title="Ajustar o endereço desta visita no SimpliRoute">✎ endereço</button>`;
   if(x&&x.atraso)chips+=`<span class="rtk bad">atrasa ${x.atraso} min</span>`;
   if(!v.feita&&ajDifCad(o)){const w=ajJan1(v.id);chips+=`<button type="button" class="rtk dif" data-ajlist="${v.id}:0" title="Usar a janela do cadastro">📋 cadastro ${esc((w.de||'?')+'–'+(w.ate||'?'))} · usar</button>`}
   else if(!v.feita&&lw.length>1)chips+=lw.map((w,k)=>`<button type="button" class="rtk dif" data-ajlist="${v.id}:${k}">📋 ${esc((w.de||'?')+'–'+(w.ate||'?'))} · usar</button>`).join('');
@@ -1275,6 +1277,7 @@ function rtCards(){const R=AJ.d.rota,P=AJ.d.pedidos||[],sim=AJ.sim,sv=sim?new Ma
    <div class="rtb"><div class="rtt"><b>${esc(v.titulo)}</b>${mudO?`<i>era ${iAnt+1}º</i>`:''}</div>
     <div class="rta">${v.bairro?esc(v.bairro)+' · ':''}${hora}</div>
     <div class="rtks">${chips}</div>
+    ${RT.end&&RT.end.id===String(v.id)&&!v.feita?rtEndHtml(v):''}
     ${ed?`<div class="rted"><label>De <input type="time" data-ajde="${v.id}" value="${esc(o.de)}"></label><label>até <input type="time" data-ajate="${v.id}" value="${esc(o.ate)}"></label><label>Duração <input type="number" min="5" max="240" step="5" data-ajdur="${v.id}" value="${o.duracao}"> min</label>${o.de||o.ate?`<button type="button" class="lnk" data-ajlimpa="${v.id}">tirar janela</button>`:''}${mudJ?`<small>antes: ${esc(v.de||v.ate?(v.de||'…')+'–'+(v.ate||'…'):'sem janela')}</small>`:''}<button type="button" class="lnk" data-rtjan="${v.id}">fechar</button></div>`:''}
    </div>
    ${v.feita?'':`<div class="ajmv"><button type="button" data-ajup="${i}" aria-label="Subir ${esc(v.titulo)}"${i===0||ajV(AJ.ord[i-1].id).feita?' disabled':''}>▲</button><button type="button" data-ajdn="${i}" aria-label="Descer ${esc(v.titulo)}"${i===AJ.ord.length-1?' disabled':''}>▼</button></div>`}
@@ -1325,9 +1328,11 @@ async function rtDesenha(soMapa){const slot=document.getElementById('rtmapa-slot
  if(slot){if(!RT.el){RT.el=document.createElement('div');RT.el.id='rtmapa';RT.el.className='rtmapa'}slot.replaceWith(RT.el)}
  else if(!RT.el||!document.body.contains(RT.el))return;
  try{await carregaLeafletC()}catch(e){RT.el.textContent='Mapa indisponível agora.';return}
- if(!RT.map){RT.map=L.map(RT.el,{scrollWheelZoom:true});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(RT.map);RT.map.setView([-22.93,-43.3],10)}
+ if(!RT.map){RT.map=L.map(RT.el,{scrollWheelZoom:true});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(RT.map);RT.map.setView([-22.93,-43.3],10);RT.map.on('click',ev=>{if(RT.end&&RT.end.pick){RT.end.pick=false;RT.end.sel={lat:ev.latlng.lat,lng:ev.latlng.lng,txt:'Ponto marcado no mapa'};render()}})}
+ RT.el.style.cursor=RT.end&&RT.end.pick?'crosshair':'';
  RT.map.invalidateSize(false);
  if(RT.lay)RT.lay.remove();RT.lay=L.layerGroup().addTo(RT.map);const pts=[];
+ if(RT.end&&RT.end.sel)L.marker([RT.end.sel.lat,RT.end.sel.lng],{zIndexOffset:900,icon:L.divIcon({className:'',html:'<div class="rtnew">📍</div>',iconSize:[30,30],iconAnchor:[15,28]})}).addTo(RT.lay);
  rtRotas().forEach(r=>{try{const cor=rtCor(r.id),on=!RT.sel||RT.sel===r.id,ehSel=RT.sel===r.id;if(!on&&RT.ocultar)return;
   let vis=r.visitas;if(ehSel&&AJ.d&&AJ.route===r.id)vis=AJ.ord.map(o=>ajV(o.id)).filter(Boolean);
   const ok=vis.filter(v=>v&&isFinite(v.lat)&&isFinite(v.lng)&&v.lat);
@@ -1664,6 +1669,45 @@ function rtEst(d,ord){const M=new Map(d.rota.visitas.map(v=>[String(v.id),v]));
   let c=t;const de=ajMin(o.de),ate=ajMin(o.ate);if(de!=null&&c<de){esp+=de-c;c=de}if(ate!=null&&c>ate){atr+=c-ate;natr++}
   ch[o.id]=c;t=c+(+o.duracao||30);prev=v});
  return{km,atr,natr,esp,fim:t,t0,ch}}
+/* ===== Roteador: ajustar o endereço / pin de uma visita no SimpliRoute ===== */
+RT.end=null;
+async function endApi(acao,extra){const r=await fetch(SB+'/functions/v1/visita-endereco',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({token:S.token,acao,...(extra||{})})}).then(r=>r.json());
+ if(!r.ok&&r.erro==='sessao'){sair('Sua sessão expirou. Entre de novo.');throw new Error('sessao')}return r}
+async function rtEndAbre(id){if(RT.end&&RT.end.id===id){RT.end=null;render();return}
+ RT.end={id,busy:'ver',q:'',res:null,sel:null,pick:false,err:'',atual:null};render();
+ try{const r=await endApi('ver',{visita:+id});if(!RT.end||RT.end.id!==id)return;RT.end.busy='';
+  if(r.ok){RT.end.atual=r;RT.end.q=r.endereco||''}else RT.end.err=r.erro||'Não consegui ler a visita.'}catch(e){if(RT.end)RT.end.busy='';if(RT.end&&e.message!=='sessao')RT.end.err=e.message}render()}
+async function rtEndBusca(){const E=RT.end;if(!E)return;const q=(E.q||'').trim();if(q.length<4){E.err='Digite o endereço com rua e número.';render();return}
+ E.busy='buscar';E.err='';render();
+ try{const r=await endApi('buscar',{q});if(!RT.end)return;RT.end.busy='';if(r.ok){RT.end.res=r.res;if(!r.res.length)RT.end.err='Não achei esse endereço. Tente com bairro e cidade, ou marque o ponto no mapa.'}else RT.end.err=r.erro}catch(e){if(RT.end)RT.end.busy='';if(RT.end&&e.message!=='sessao')RT.end.err=e.message}render()}
+async function rtEndSalva(){const E=RT.end;if(!E||!E.sel||E.busy)return;const v=((RT.plano&&RT.plano.rotas)||[]).flatMap(r=>r.visitas).find(x=>String(x.id)===E.id);if(!v)return;
+ const a=E.atual&&E.atual.lat!=null?E.atual:{lat:+v.lat,lng:+v.lng},km=a&&isFinite(a.lat)&&+a.lat?rtHav(+a.lat,+a.lng,E.sel.lat,E.sel.lng)/1.35:null;
+ if(!confirm(`Alterar o endereço de ${v.titulo} no SimpliRoute?\n\nNovo ponto: ${E.sel.txt}${km!=null?`\nDistância do ponto atual: ${km.toFixed(1).replace('.',',')} km`:''}\n\nIsso muda a visita no SimpliRoute para todos.`))return;
+ E.busy='salvar';E.err='';render();
+ try{const r=await endApi('salvar',{visita:+E.id,lat:E.sel.lat,lng:E.sel.lng,endereco:E.sel.txt==='Ponto marcado no mapa'?'':E.sel.txt});
+  if(!r.ok){if(RT.end){RT.end.busy='';RT.end.err=r.erro}render();return}
+  const nv={lat:E.sel.lat,lng:E.sel.lng};[v,...(AJ.d?AJ.d.rota.visitas.filter(x=>String(x.id)===E.id):[])].forEach(x=>{x.lat=nv.lat;x.lng=nv.lng;if(E.sel.txt!=='Ponto marcado no mapa')x.endereco=E.sel.txt});
+  if(RT.locs&&RT.locs.locais)delete RT.locs.locais[E.id];RT.end=null;RT.fit=true;RT.props={};RT.res=null;ajMexeu();toast('Endereço atualizado no SimpliRoute. Recalculando a rota…');render();if(AJ.d)ajSimular()}
+ catch(e){if(RT.end)RT.end.busy='';if(e.message!=='sessao'&&RT.end)RT.end.err=e.message;render()}}
+function rtEndHtml(v){const E=RT.end,oc=!!E.busy;
+ const km=E.sel&&E.atual&&E.atual.lat!=null?rtHav(+E.atual.lat,+E.atual.lng,E.sel.lat,E.sel.lng)/1.35:null;
+ return `<div class="rtend"><b>Endereço no SimpliRoute</b><div class="rtendat">${E.busy==='ver'?'Lendo…':esc((E.atual&&E.atual.endereco)||'—')}</div>
+  <div class="rtendbus"><input type="search" id="rtendq" placeholder="Rua, número, bairro" value="${esc(E.q)}" maxlength="200"><button type="button" class="btn ghost sm" data-rtendbus="1"${oc?' disabled':''}>${E.busy==='buscar'?'Buscando…':'Buscar'}</button></div>
+  <button type="button" class="lnk" data-rtendpick="1">${E.pick?'Clique no mapa para marcar o ponto… (cancelar)':'📍 Marcar o ponto no mapa'}</button>
+  ${E.res&&E.res.length?`<ul class="rtendl">${E.res.map((x,i)=>`<li><button type="button" class="lnk${E.sel&&E.sel.lat===x.lat&&E.sel.lng===x.lng?' on':''}" data-rtendsel="${i}">${esc(x.txt)}</button></li>`).join('')}</ul>`:''}
+  ${E.sel?`<div class="rtendsel">Novo ponto: <b>${esc(E.sel.txt)}</b>${km!=null?` · a ${km.toFixed(1).replace('.',',')} km do atual${km>5?' <b class="ajbad">— longe, confira</b>':''}`:''}</div>`:''}
+  ${E.err?`<p class="err" role="alert">${esc(E.err)}</p>`:''}
+  <div class="rtendbt"><button type="button" class="btn wine sm" data-rtendsalva="1"${!E.sel||oc?' disabled':''}>${E.busy==='salvar'?'Salvando…':'Salvar no SimpliRoute'}</button><button type="button" class="btn ghost sm" data-rtendfecha="1">Cancelar</button></div></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-rtend],[data-rtendbus],[data-rtendpick],[data-rtendsel],[data-rtendsalva],[data-rtendfecha]');if(!b)return;e.stopPropagation();const d=b.dataset;
+ if(d.rtend){rtEndAbre(String(d.rtend));return}
+ if(!RT.end)return;
+ if(d.rtendbus){rtEndBusca();return}
+ if(d.rtendpick){RT.end.pick=!RT.end.pick;render();return}
+ if(d.rtendsel!==undefined){const x=RT.end.res[+d.rtendsel];if(x){RT.end.sel={lat:x.lat,lng:x.lng,txt:x.txt};RT.fit=false;render();if(RT.map)RT.map.setView([x.lat,x.lng],Math.max(RT.map.getZoom(),16))}return}
+ if(d.rtendsalva){rtEndSalva();return}
+ if(d.rtendfecha){RT.end=null;render();return}},true);
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.id==='rtendq'&&RT.end)RT.end.q=t.value});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='rtendq'){e.preventDefault();rtEndBusca()}});
 /* motor: o critério principal é MENOR TEMPO e MENOR KM. Janela de horário pesa muito (atraso custa caro); área de risco e ordem do último atendimento são só um empurrãozinho: valem se custarem pouco em tempo de rota. A primeira visita pendente fica como ponto de partida. */
 function rtEngine(d,ord,opt){const V=new Map(d.rota.visitas.map(v=>[String(v.id),v]));
  const cad=id=>(d.cad&&d.cad[String(id)])||{};
