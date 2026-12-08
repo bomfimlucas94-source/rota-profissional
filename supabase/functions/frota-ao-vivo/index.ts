@@ -1,4 +1,4 @@
-// Central → "Frota ao vivo": rotas médicas do dia (SimpliRoute) + posição dos carros da frota (MyGeotab).
+// Central → "Frota ao vivo": rotas médicas e de enfermagem do dia (SimpliRoute, campo equipe) + posição dos carros da frota (MyGeotab).
 // Terceirizado com o Minha Rota: posição pelo celular do motorista (Traccar Client), só durante o plantão.
 // Credenciais: simpliroute_token, geotab_user e geotab_password no cofre do banco (lidas só aqui, com a chave de serviço).
 // O planejamento do SimpliRoute cria cópias das visitas sem visit_type (mesmo reference): elas contam como médicas.
@@ -101,10 +101,21 @@ async function cadastrosGeotab() {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
-    const { token } = await req.json().catch(() => ({}));
+    const body = await req.json().catch(() => ({}));
+    const { token } = body;
     if (!token) return out({ ok: false, erro: "Pedido inválido." });
     const ck = await rpc("eq_check", { p_token: token }, ANON);
     if (!ck?.ok) return out({ ok: false, erro: "sessao" });
+    // percurso real do carro (Geotab) entre duas horas, para comparar com o planejado
+    if (body.acao === "trilha") {
+      const dev = String(body.device || ""), de = new Date(body.de), ate = new Date(body.ate);
+      if (!/^b[0-9A-Fa-f]+$/.test(dev) || isNaN(+de) || isNaN(+ate) || +ate <= +de || +ate - +de > 36 * 3600e3) return out({ ok: false, erro: "Pedido inválido." });
+      const lr: any[] = await gt("Get", { typeName: "LogRecord", search: { deviceSearch: { id: dev }, fromDate: de.toISOString(), toDate: ate.toISOString() }, resultsLimit: 50000 });
+      const L = (lr || []).filter((p) => p.latitude != null && p.longitude != null).sort((a, b) => String(a.dateTime).localeCompare(String(b.dateTime)));
+      const passo = Math.max(1, Math.ceil(L.length / 2500));
+      const pts = L.filter((_, i) => i % passo === 0 || i === L.length - 1).map((p) => [Math.round(+p.latitude * 1e5) / 1e5, Math.round(+p.longitude * 1e5) / 1e5, Math.round(new Date(p.dateTime).getTime() / 1000), Math.round(+p.speed || 0)]);
+      return out({ ok: true, pts, total: L.length });
+    }
     const tk = await rpc("sr_token_servico", {}, SRV);
     const agora = new Date();
     const dia = agora.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
@@ -173,9 +184,13 @@ Deno.serve(async (req: Request) => {
     // visita médica: tipo med_visit, ou cópia sem tipo cujo reference é de uma visita médica
     const medRefs = new Set((S.visitas as any[]).filter((v) => String(v.visit_type || "") === "med_visit" && v.reference).map((v) => String(v.reference)));
     const ehMed = (v: any) => String(v.visit_type || "") === "med_visit" || (!v.visit_type && !!v.reference && medRefs.has(String(v.reference)));
+    // visita de enfermagem: enf_visit, avaliação e admissão (mesma regra do Roteador), e cópias sem tipo ligadas a elas
+    const ENF = /^(enf_visit|avaliacao|admissao)/;
+    const enfRefs = new Set((S.visitas as any[]).filter((v) => ENF.test(String(v.visit_type || "")) && v.reference).map((v) => String(v.reference)));
+    const ehEnf = (v: any) => ENF.test(String(v.visit_type || "")) || (!v.visit_type && !!v.reference && enfRefs.has(String(v.reference)));
     const porRota = new Map<string, any[]>();
     for (const v of S.visitas) {
-      if (!ehMed(v) || !v.route) continue;
+      if ((!ehMed(v) && !ehEnf(v)) || !v.route) continue;
       const rid = String(v.route);
       if (!porRota.has(rid)) porRota.set(rid, []);
       porRota.get(rid)!.push(v);
@@ -209,8 +224,9 @@ Deno.serve(async (req: Request) => {
           // motivo da falha: vem do comentário do checkout (sem o prefixo "[Minha Rota · nome]")
           motivo: (s === "failed" || s === "partial") ? (String(v.checkout_comment || "").replace(/^\s*\[[^\]]*\]\s*/, "").trim().slice(0, 300) || null) : null };
       });
+      const nEnf = vs.filter(ehEnf).length, equipe = nEnf > vs.length - nEnf ? "enfermagem" : "medica";
       rotas.push({
-        route_id: rid, veiculo: m.veiculo || "", motorista: m.motorista || "", medicos,
+        route_id: rid, equipe, veiculo: m.veiculo || "", motorista: m.motorista || "", medicos,
         sr_status: rs?.status || "", sr_inicio: rs?.inicio || null,
         total: vs.length, feitas: vs.filter((v) => String(v.status) === "completed").length, falhas: vs.filter((v) => ["failed", "partial"].includes(String(v.status))).length,
         inicio_prev: hm(vs[0]?.estimated_time_arrival), fim_prev: hm(vs[vs.length - 1]?.estimated_time_arrival),
