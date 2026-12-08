@@ -28,14 +28,45 @@ Deno.serve(async (req: Request) => {
     if (!ck?.ok) return out({ ok: false, erro: "sessao" });
 
     if (acao === "buscar") {
-      const q = String(body.q || "").trim().slice(0, 200);
+      const q = String(body.q || "").trim().replace(/\s+/g, " ").slice(0, 200);
       if (q.length < 4) return out({ ok: false, erro: "Digite o endereço com rua e número." });
-      const u = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=br&addressdetails=0&q=" + encodeURIComponent(q);
-      const r = await fetch(u, { headers: { "User-Agent": "SolarCuidados-CentralMinhaRota/1.0", "Accept-Language": "pt-BR" } });
-      if (!r.ok) return out({ ok: false, erro: "A busca de endereço não respondeu agora. Marque o ponto no mapa." });
-      const j = await r.json();
-      const res = (Array.isArray(j) ? j : []).map((x: any) => ({ txt: String(x.display_name || "").slice(0, 160), lat: +x.lat, lng: +x.lon })).filter((x) => noBR(x.lat, x.lng));
-      return out({ ok: true, res });
+      const semNum = q.replace(/\b(n[ºo°.]?\s*)?\d+[a-zA-Z]?\b/gi, " ").replace(/\s+/g, " ").trim();
+      const comCid = (t: string) => (/rio de janeiro|niter|duque de caxias|nova igua|s[aã]o gon[cç]alo/i.test(t) ? t : t + ", Rio de Janeiro, RJ");
+      const vars: { t: string; aprox: boolean }[] = [{ t: comCid(q), aprox: false }, { t: q, aprox: false }];
+      if (semNum.length >= 4 && semNum !== q) vars.push({ t: comCid(semNum), aprox: true });
+      const dbg: string[] = [];
+      const vistos = new Set<string>();
+      const res: { txt: string; lat: number; lng: number; aprox: boolean }[] = [];
+      const add = (txt: string, lat: number, lng: number, aprox: boolean) => {
+        if (!noBR(lat, lng)) return;
+        const k = lat.toFixed(4) + "," + lng.toFixed(4);
+        if (vistos.has(k)) return;
+        vistos.add(k);
+        res.push({ txt: txt.slice(0, 160), lat, lng, aprox });
+      };
+      for (const v of vars) {
+        if (res.length >= 5) break;
+        try {
+          const u = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=br&viewbox=-43.8,-22.7,-42.9,-23.1&q=" + encodeURIComponent(v.t);
+          const r = await fetch(u, { headers: { "User-Agent": "SolarCuidados-CentralMinhaRota/1.0 (logistica@solarcuidados.log.br)", "Accept-Language": "pt-BR" } });
+          if (r.ok) { const j = await r.json(); (Array.isArray(j) ? j : []).forEach((x: any) => add(String(x.display_name || ""), +x.lat, +x.lon, v.aprox)); dbg.push("N" + r.status + ":" + (Array.isArray(j) ? j.length : 0)); } else dbg.push("N" + r.status);
+        } catch (_) { dbg.push("N:falhou"); }
+        if (res.length >= 5) break;
+        try {
+          const u = "https://photon.komoot.io/api/?limit=5&lat=-22.93&lon=-43.3&q=" + encodeURIComponent(v.t);
+          const r = await fetch(u, { headers: { "User-Agent": "SolarCuidados-CentralMinhaRota/1.0" } });
+          if (r.ok) {
+            const j = await r.json();
+            (j?.features || []).forEach((f: any) => {
+              const p = f.properties || {}, c = f.geometry?.coordinates || [];
+              if (p.countrycode && String(p.countrycode).toUpperCase() !== "BR") return;
+              add([p.name, p.housenumber, p.street, p.district || p.suburb, p.city].filter(Boolean).join(", "), +c[1], +c[0], v.aprox);
+            });
+            dbg.push("P" + r.status + ":" + (j?.features?.length || 0));
+          } else dbg.push("P" + r.status);
+        } catch (_) { dbg.push("P:falhou"); }
+      }
+      return out({ ok: true, res: res.slice(0, 6), dbg: dbg.join(" ") });
     }
 
     const id = Number(body.visita);

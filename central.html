@@ -1679,7 +1679,7 @@ async function rtEndAbre(id){if(RT.end&&RT.end.id===id){RT.end=null;render();ret
   if(r.ok){RT.end.atual=r;RT.end.q=r.endereco||''}else RT.end.err=r.erro||'Não consegui ler a visita.'}catch(e){if(RT.end)RT.end.busy='';if(RT.end&&e.message!=='sessao')RT.end.err=e.message}render()}
 async function rtEndBusca(){const E=RT.end;if(!E)return;const q=(E.q||'').trim();if(q.length<4){E.err='Digite o endereço com rua e número.';render();return}
  E.busy='buscar';E.err='';render();
- try{const r=await endApi('buscar',{q});if(!RT.end)return;RT.end.busy='';if(r.ok){RT.end.res=r.res;if(!r.res.length)RT.end.err='Não achei esse endereço. Tente com bairro e cidade, ou marque o ponto no mapa.'}else RT.end.err=r.erro}catch(e){if(RT.end)RT.end.busy='';if(RT.end&&e.message!=='sessao')RT.end.err=e.message}render()}
+ try{const r=await endApi('buscar',{q});if(!RT.end)return;RT.end.busy='';if(r.ok){RT.end.res=r.res;if(!r.res.length)RT.end.err='Não achei esse endereço. Tente só a rua e o bairro, ou marque o ponto no mapa.'+(r.dbg?' ('+r.dbg+')':'')}else RT.end.err=r.erro}catch(e){if(RT.end)RT.end.busy='';if(RT.end&&e.message!=='sessao')RT.end.err=e.message}render()}
 async function rtEndSalva(){const E=RT.end;if(!E||!E.sel||E.busy)return;const v=((RT.plano&&RT.plano.rotas)||[]).flatMap(r=>r.visitas).find(x=>String(x.id)===E.id);if(!v)return;
  const a=E.atual&&E.atual.lat!=null?E.atual:{lat:+v.lat,lng:+v.lng},km=a&&isFinite(a.lat)&&+a.lat?rtHav(+a.lat,+a.lng,E.sel.lat,E.sel.lng)/1.35:null;
  if(!confirm(`Alterar o endereço de ${v.titulo} no SimpliRoute?\n\nNovo ponto: ${E.sel.txt}${km!=null?`\nDistância do ponto atual: ${km.toFixed(1).replace('.',',')} km`:''}\n\nIsso muda a visita no SimpliRoute para todos.`))return;
@@ -1694,7 +1694,7 @@ function rtEndHtml(v){const E=RT.end,oc=!!E.busy;
  return `<div class="rtend"><b>Endereço no SimpliRoute</b><div class="rtendat">${E.busy==='ver'?'Lendo…':esc((E.atual&&E.atual.endereco)||'—')}</div>
   <div class="rtendbus"><input type="search" id="rtendq" placeholder="Rua, número, bairro" value="${esc(E.q)}" maxlength="200"><button type="button" class="btn ghost sm" data-rtendbus="1"${oc?' disabled':''}>${E.busy==='buscar'?'Buscando…':'Buscar'}</button></div>
   <button type="button" class="lnk" data-rtendpick="1">${E.pick?'Clique no mapa para marcar o ponto… (cancelar)':'📍 Marcar o ponto no mapa'}</button>
-  ${E.res&&E.res.length?`<ul class="rtendl">${E.res.map((x,i)=>`<li><button type="button" class="lnk${E.sel&&E.sel.lat===x.lat&&E.sel.lng===x.lng?' on':''}" data-rtendsel="${i}">${esc(x.txt)}</button></li>`).join('')}</ul>`:''}
+  ${E.res&&E.res.length?`<ul class="rtendl">${E.res.map((x,i)=>`<li><button type="button" class="lnk${E.sel&&E.sel.lat===x.lat&&E.sel.lng===x.lng?' on':''}" data-rtendsel="${i}">${esc(x.txt)}${x.aprox?' <small>(só a rua, sem o número)</small>':''}</button></li>`).join('')}</ul>`:''}
   ${E.sel?`<div class="rtendsel">Novo ponto: <b>${esc(E.sel.txt)}</b>${km!=null?` · a ${km.toFixed(1).replace('.',',')} km do atual${km>5?' <b class="ajbad">— longe, confira</b>':''}`:''}</div>`:''}
   ${E.err?`<p class="err" role="alert">${esc(E.err)}</p>`:''}
   <div class="rtendbt"><button type="button" class="btn wine sm" data-rtendsalva="1"${!E.sel||oc?' disabled':''}>${E.busy==='salvar'?'Salvando…':'Salvar no SimpliRoute'}</button><button type="button" class="btn ghost sm" data-rtendfecha="1">Cancelar</button></div></div>`}
