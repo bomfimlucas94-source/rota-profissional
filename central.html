@@ -1654,41 +1654,48 @@ const rtLockSet=id=>RT.locks[id]||(RT.locks[id]=new Set());
 const rtHav=(a,b,c,d)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dg=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))*1.35};
 const RT_MIN_KM=60/25; /* 25 km/h na cidade */
 /* estimativa local de uma ordem: km, atrasos e esperas (a pré-visualização do SimpliRoute dá os números oficiais) */
-function rtEst(d,ord){const V=id=>d.rota.visitas.find(v=>String(v.id)===String(id));
- const P=ord.filter(o=>{const v=V(o.id);return v&&!v.feita});const p0=d.rota.visitas.find(v=>!v.feita);
- let t=ajMin(p0&&p0.eta);if(t==null)t=ajMin(d.rota.inicio);if(t==null)t=480;
+function rtEst(d,ord){const M=new Map(d.rota.visitas.map(v=>[String(v.id),v]));
+ const P=ord.filter(o=>{const v=M.get(String(o.id));return v&&!v.feita});const p0=d.rota.visitas.find(v=>!v.feita);
+ let t=ajMin(p0&&p0.eta);if(t==null)t=ajMin(d.rota.inicio);if(t==null)t=480;const t0=t;
  let km=0,atr=0,natr=0,esp=0,prev=null;const ch={};
- P.forEach(o=>{const v=V(o.id);if(prev&&isFinite(prev.lat)&&isFinite(v.lat)&&+prev.lat&&+v.lat){const k=rtHav(+prev.lat,+prev.lng,+v.lat,+v.lng);km+=k;t+=k*RT_MIN_KM}
+ P.forEach(o=>{const v=M.get(String(o.id));if(prev&&+prev.lat&&+prev.lng&&+v.lat&&+v.lng){const k=rtHav(+prev.lat,+prev.lng,+v.lat,+v.lng);km+=k;t+=k*RT_MIN_KM}
   let c=t;const de=ajMin(o.de),ate=ajMin(o.ate);if(de!=null&&c<de){esp+=de-c;c=de}if(ate!=null&&c>ate){atr+=c-ate;natr++}
   ch[o.id]=c;t=c+(+o.duracao||30);prev=v});
- return{km,atr,natr,esp,fim:t,ch}}
-/* monta a proposta: não altera nada, só devolve a nova ordem e quantas visitas cada regra mexeu */
-function rtEngine(d,ord,opt){const V=id=>d.rota.visitas.find(v=>String(v.id)===String(id));
+ return{km,atr,natr,esp,fim:t,t0,ch}}
+/* motor: o critério principal é MENOR TEMPO e MENOR KM. Janela de horário pesa muito (atraso custa caro); área de risco e ordem do último atendimento são só um empurrãozinho: valem se custarem pouco em tempo de rota. A primeira visita pendente fica como ponto de partida. */
+function rtEngine(d,ord,opt){const V=new Map(d.rota.visitas.map(v=>[String(v.id),v]));
  const cad=id=>(d.cad&&d.cad[String(id)])||{};
  const jan1=id=>{const L=(cad(id).janelas||[]).filter(w=>w.de||w.ate);return L.length===1?L[0]:null};
- const risco=o=>{const v=V(o.id);return !!v&&!!arDe(v)};
- const all=ord.map(o=>({...o})),pend=i=>{const v=V(all[i].id);return v&&!v.feita};
- const ini=all.findIndex((o,i)=>pend(i));const stats={jan:0,hist:0,risco:0,ajuste:0,fixas:0},nolst=[];
+ const ehRisco=id=>{const v=V.get(String(id));return !!v&&!!arDe(v)};
+ const all=ord.map(o=>({...o})),ini=all.findIndex(o=>{const v=V.get(String(o.id));return v&&!v.feita});
+ const stats={jan:0,moveu:0,fixas:0,km0:0,km1:0,t0:0,t1:0,atr0:0,atr1:0},nolst=[];
  if(ini<0)return{ord:all,stats,nolst};
- const P=all.slice(ini),lock=opt.lock||new Set(),fixo=P.map(o=>lock.has(String(o.id)));stats.fixas=fixo.filter(Boolean).length;
- /* 3) janelas do cadastro (só onde o paciente tem uma janela) */
+ const P=all.slice(ini),lock=opt.lock||new Set(),fixo=P.map((o,i)=>i===0||lock.has(String(o.id)));stats.fixas=P.filter(o=>lock.has(String(o.id))).length;
  if(opt.reg.jan)P.forEach((o,i)=>{if(fixo[i])return;const w=jan1(o.id);if(w&&((w.de||'')!==(o.de||'')||(w.ate||'')!==(o.ate||''))){o.de=w.de||'';o.ate=w.ate||'';nolst.push(String(o.id));stats.jan++}});
- let F=P.filter((o,i)=>!fixo[i]);const ordemIni=F.map(o=>String(o.id));
- /* 4) ordem do último atendimento (a mais fraca: o risco e as janelas passam por cima) */
- if(opt.reg.hist&&opt.ult){const ou=(opt.ult.ordem||[]).map(String),slots=[],ach=[];F.forEach((o,i)=>{const k=ou.indexOf(normP(V(o.id).titulo));if(k>=0){slots.push(i);ach.push({o,k})}});
-  if(ach.length>=2){ach.sort((a,b)=>a.k-b.k);const nova=F.slice();slots.forEach((s,j)=>{nova[s]=ach[j].o});F=nova}}
- /* 2) área de risco primeiro (mantém a ordem entre eles) */
- let nr=0;if(opt.reg.risco){const r=F.filter(risco),n=F.filter(o=>!risco(o));nr=r.length;F=r.concat(n)}
- const monta=A=>{const out=[];let k=0;P.forEach((o,i)=>{out[i]=fixo[i]?o:A[k++]});return all.slice(0,ini).concat(out)};
- /* 3b) evita atraso: puxa para mais cedo a visita que chegaria depois do fim da janela, sem passar pelas fixas nem furar o grupo de risco */
- if(opt.reg.jan){const skip=new Set();
-  for(let it=0;it<80;it++){const e=rtEst(d,monta(F));const idx=F.findIndex(o=>!skip.has(String(o.id))&&e.ch[o.id]!=null&&ajMin(o.ate)!=null&&e.ch[o.id]>ajMin(o.ate));if(idx<0)break;
-   const o=F[idx],lo=(opt.reg.risco&&!risco(o))?nr:0;let melhor=null,mc=e.atr;
-   for(let j=lo;j<idx;j++){const A=F.slice();A.splice(idx,1);A.splice(j,0,o);const e2=rtEst(d,monta(A));if(e2.atr<mc-0.5){mc=e2.atr;melhor=A}}
-   if(melhor){F=melhor}else skip.add(String(o.id))}}
- const fim=monta(F);
- stats.ajuste=0;const antes=ordemIni,depois=F.map(o=>String(o.id));
- if(opt.reg.hist||opt.reg.risco||opt.reg.jan){let h=0;depois.forEach((id,i)=>{if(id!==antes[i])h++});stats.hist=opt.reg.hist&&opt.ult?h:0;stats.moveu=h}
+ const hr=new Map();if(opt.reg.hist&&opt.ult)(opt.ult.ordem||[]).map(String).forEach((n,i)=>hr.set(n,i));
+ const hk=o=>{const v=V.get(String(o.id));const k=v?hr.get(normP(v.titulo)):undefined;return k==null?-1:k};
+ const rk=new Map(P.map(o=>[String(o.id),!!opt.reg.risco&&ehRisco(o.id)]));
+ const monta=A=>{const out=[];let k=0;P.forEach((o,i)=>{out[i]=fixo[i]?o:A[k++]});return out};
+ /* custo em "minutos equivalentes": tempo total de rota + atraso fora da janela (x10) + risco tarde (x0,25 por minuto até chegar) + ordem histórica invertida (0,3 por par) */
+ const custo=A=>{const O=monta(A),e=rtEst(d,all.slice(0,ini).concat(O));let c=(e.fim-e.t0)+10*e.atr;
+  if(opt.reg.risco)O.forEach(o=>{if(rk.get(String(o.id)))c+=0.25*Math.max(0,e.ch[o.id]-e.t0)});
+  if(hr.size){const L=O.map(hk).filter(k=>k>=0);let inv=0;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++)if(L[i]>L[j])inv++;c+=0.3*inv}
+  return c};
+ const F0=P.filter((o,i)=>!fixo[i]);let F=F0.slice();const c0=custo(F0);let cb=c0;
+ /* ponto de partida da busca: vizinho mais próximo, respeitando a janela mais cedo */
+ const vizinho=()=>{const rest=F0.slice(),out=[];let atual=P[0];const pos=id=>{const v=V.get(String(id));return v&&+v.lat&&+v.lng?[+v.lat,+v.lng]:null};
+  while(rest.length){const a=pos(atual.id);let bi=0,bd=Infinity;rest.forEach((o,i)=>{const b=pos(o.id);let dd=a&&b?rtHav(a[0],a[1],b[0],b[1]):0;const ate=ajMin(o.ate);if(ate!=null)dd-=Math.max(0,3-(ate-480)/180);if(rk.get(String(o.id)))dd-=0.3;if(dd<bd){bd=dd;bi=i}});atual=rest.splice(bi,1)[0];out.push(atual)}return out};
+ const melhora=A=>{let c=custo(A),mel=true,voltas=0;
+  while(mel&&voltas++<40){mel=false;
+   for(let i=0;i<A.length;i++)for(let j=0;j<A.length;j++){if(i===j)continue;const B=A.slice();const [x]=B.splice(i,1);B.splice(j,0,x);const cc=custo(B);if(cc<c-0.01){A=B;c=cc;mel=true}}
+   for(let i=0;i<A.length-1;i++)for(let j=i+2;j<=A.length;j++){const B=A.slice(0,i).concat(A.slice(i,j).reverse(),A.slice(j));const cc=custo(B);if(cc<c-0.01){A=B;c=cc;mel=true}}}
+  return[A,c]};
+ if(F0.length>=2){for(const ini0 of [F0,vizinho()]){const [A,c]=melhora(ini0.slice());if(c<cb-0.01){cb=c;F=A}}}
+ const fim=all.slice(0,ini).concat(monta(F));
+ const e0=rtEst(d,all.slice(0,ini).concat(P)),e1=rtEst(d,fim);
+ /* se nada melhorou de verdade, mantém o plano; a janela do cadastro continua aplicada */
+ stats.km0=e0.km;stats.km1=e1.km;stats.t0=e0.fim-e0.t0;stats.t1=e1.fim-e1.t0;stats.atr0=e0.natr;stats.atr1=e1.natr;
+ stats.moveu=F.filter((o,i)=>String(o.id)!==String(F0[i].id)).length;
  return{ord:fim,stats,nolst}}
 /* garante que as zonas de risco dos pacientes já foram consultadas (para montar sem abrir a rota) */
 async function znGarante(vis){const P=(vis||[]).filter(v=>v.lat!=null&&v.lng!=null&&isFinite(+v.lat)&&+v.lat!==0&&!(String(v.id) in ZN)).map(v=>({id:String(v.id),lat:+v.lat,lng:+v.lng}));if(!P.length)return;
@@ -1711,10 +1718,10 @@ function rtPreparo(u,nj,P,fin){const risco=P.map(o=>({o,v:ajV(o.id)})).filter(x=
  const r=RT.res&&RT.res.stats,pr=RT.props[RT.sel];
  const ck=(k,t,dis,tit)=>`<label class="rtrg${dis?' off':''}" title="${esc(tit||'')}"><input type="checkbox" data-rtreg="${k}"${RTR[k]&&!dis?' checked':''}${dis?' disabled':''}> ${t}</label>`;
  return `<div class="rtprep"><div class="rtph">Diagnóstico</div><div class="rtdgs">${dg}</div>
-  <div class="rtph">Regras da proposta</div><div class="rtrgs">${ck('jan','📋 Janelas do cadastro <small>(aplica e evita atraso)</small>',fin)}${ck('risco','⚠ Áreas de risco primeiro',fin)}${ck('hist','🕘 Ordem do último atendimento',!u,u?'':'Sem rota anterior parecida')}</div>
-  <p class="rtprio">Se duas regras brigarem, vale esta prioridade: <b>1</b> visitas fixadas 📌 · <b>2</b> área de risco · <b>3</b> janelas · <b>4</b> ordem do último atendimento.</p>
+  <div class="rtph">Regras da proposta</div><div class="rtrgs">${ck('jan','📋 Respeitar janelas do cadastro <small>(aplica e evita atraso)</small>',fin)}${ck('risco','⚠ Antecipar áreas de risco <small>(só se custar pouco km/tempo)</small>',fin)}${ck('hist','🕘 Preferir a ordem do último atendimento <small>(desempate)</small>',!u,u?'':'Sem rota anterior parecida')}</div>
+  <p class="rtprio">A proposta busca o <b>menor tempo e o menor km</b>, partindo da 1ª visita pendente. Janela fora do horário pesa muito; área de risco e ordem do último atendimento só entram quando quase não aumentam o percurso. Visitas 📌 não mudam.</p>
   <div class="rtmt"><button class="btn wine sm" type="button" data-rtprop="1"${AJ.busy||fin||P.length<2&&!nj?' disabled':''}>Montar proposta</button>${lock.size?`<small>${lock.size} ${lock.size===1?'fixada':'fixadas'} 📌</small>`:'<small>Use 📌 para fixar uma visita: nenhuma regra mexe nela.</small>'}</div>
-  ${r?`<div class="rtres3">${RT.res.nada?'Nada a mudar com estas regras.':`Proposta montada: <b>${r.jan}</b> janela${r.jan===1?'':'s'} aplicada${r.jan===1?'':'s'} · <b>${r.moveu||0}</b> ${r.moveu===1?'visita mudou':'visitas mudaram'} de lugar${r.fixas?` · <b>${r.fixas}</b> fixada${r.fixas===1?'':'s'}`:''}`}</div>`:pr&&!r?`<div class="rtres3">Proposta do lote pronta e aplicada abaixo.</div>`:''}</div>`}
+  ${r?`<div class="rtres3">${RT.res.nada?'Nada a mudar com estas regras.':`Proposta montada: <b>${r.moveu||0}</b> ${r.moveu===1?'visita mudou':'visitas mudaram'} de lugar · distância <b>${(Math.round(r.km0*10)/10).toLocaleString('pt-BR')} → ${(Math.round(r.km1*10)/10).toLocaleString('pt-BR')} km</b> (estim.) · fora da janela <b>${r.atr0} → ${r.atr1}</b>${r.jan?` · ${r.jan} janela${r.jan===1?'':'s'} do cadastro aplicada${r.jan===1?'':'s'}`:''}${r.fixas?` · ${r.fixas} fixada${r.fixas===1?'':'s'}`:''}`}</div>`:pr&&!r?`<div class="rtres3">Proposta do lote pronta e aplicada abaixo.</div>`:''}</div>`}
 /* comparativo: plano do SimpliRoute × sua versão */
 function rtComp(){if(!AJ.d)return'';const d=AJ.d,mud=ajMudou();if(!mud)return'';
  const a=rtEst(d,d.rota.visitas.map(v=>({id:v.id,de:v.de,ate:v.ate,duracao:v.duracao}))),b=rtEst(d,AJ.ord),sim=AJ.sim,sa=sim&&sim.atual;
