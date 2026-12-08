@@ -84,6 +84,7 @@ nav.tabs button b.nb{display:inline-block;min-width:18px;padding:0 5px;margin-le
 .note{border-radius:12px;padding:10px 14px;font-size:13px;font-weight:600}
 .note.pend{background:var(--pend-bg);color:var(--pend)}
 .note.ok{background:var(--ok-bg);color:var(--ok);font-weight:700}
+.note.no{background:var(--bad-bg);color:var(--bad);font-weight:700}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .print{display:block;width:100%;max-height:260px;object-fit:cover;background:#eef1ec;border:0;padding:0}
 .print img{display:block;width:100%;max-height:260px;object-fit:cover}
@@ -181,7 +182,17 @@ nav.tabs button.on{color:var(--wine);font-weight:800;box-shadow:inset 0 3px 0 va
 <div class="wrap" id="app"></div>
 <script>
 const SB='https://sizbevhqreaccxrlimup.supabase.co',KEY='sb_publishable_sOPBmFvZMrGj3JvHzxIyYQ_4LsvUbSG';
-const TIPOS={horario_fixo:'Atender em horário fixo',nao_antes:'Não atender antes de',nao_atender:'Paciente não será atendido',observacao:'Observação para o motorista'};
+const TIPOS={horario_fixo:'Atender em horário fixo',nao_antes:'Não atender antes de',nao_atender:'Paciente não será atendido'};
+const TIPOS_ANT={trocar_ordem:'Prioridade clínica',observacao:'Observação para o motorista'}; /* pedidos antigos: só para exibir o histórico */
+/* Motivo só por lista: sem texto livre, para o pedido não virar lista de pacientes ou roteirização feita pelo médico */
+const MOTIVOS=['Tratamento com horário marcado (ex.: diálise, quimioterapia)','Procedimento ou curativo com horário definido','Medicação com horário definido','Jejum ou coleta de exame','Paciente só pode ser atendido em parte do dia','Acompanhante ou cuidador disponível só em certo horário','Área de risco','Paciente vai à escola pela manhã/tarde','Terapia externa','Outro motivo clínico'];
+const motOpts=sel=>'<option value="">Escolha o motivo</option>'+MOTIVOS.map(m=>`<option${m===sel?' selected':''}>${esc(m)}</option>`).join('');
+/* Prazo: pedidos só até as 15h do dia anterior à rota (horário de Brasília) */
+const CORTE_H=15;
+const agoraSP=()=>new Date().toLocaleString('sv-SE',{timeZone:'America/Sao_Paulo'});
+const corteDe=ro=>{const d=new Date(ro.data+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)+' '+String(CORTE_H).padStart(2,'0')+':00:00'};
+const pedidosAbertos=ro=>!!ro&&!!ro.data&&agoraSP()<corteDe(ro);
+const corteTxt=ro=>{const c=corteDe(ro);return c.slice(8,10)+'/'+c.slice(5,7)+' às '+CORTE_H+'h'};
 const ST={pendente:['Aguardando','pend'],questionada:['Logística pediu justificativa','pend'],aprovada:['OK','ok'],aplicada:['OK','ok'],recusada:['Não foi possível','no']};
 const LG={msgs:null,nl:0,txt:'',busy:false,err:''};
 const S={token:null,nome:'',rotas:[],dia:null,tela:'rota',sel:null,tipo:'horario_fixo',busy:false,err:'',zoom:false};
@@ -409,6 +420,7 @@ function render(){
   else if(S.tela==='log'){h+=logTela()}
   else if(!ro){h+=`<p class="empty">Nenhuma rota publicada para você ainda.<br>Quando a logística publicar, ela aparece aqui.</p><button class="btn line" type="button" data-a="atualizar" style="align-self:center">Atualizar</button>`}
   else if(S.tela==='rota'){
+    h+=pedidosAbertos(ro)?`<div class="note pend">Pedidos de necessidade dos pacientes: até <b>${corteTxt(ro)}</b>. Depois disso a rota fica fechada para alterações.</div>`:`<div class="note no">Prazo de pedidos encerrado (era até ${corteTxt(ro)}). A logística está fechando a rota.</div>`;
     h+=ro.confirmado_em?`<div class="note ok">Rota confirmada às ${hm(ro.confirmado_em)}.</div>`:ro.atualizado_em?`<div class="note pend">A logística atualizou esta rota às ${hm(ro.atualizado_em)}. Confira de novo e confirme.</div>`:`<div class="note pend">Confira sua rota e indique as necessidades dos pacientes o quanto antes.</div>`;
     if(trkAtivo(ro))h+=trkHtml(ro);
     else if(!ro.motorista&&ro.data>=hoje()&&!embarcado(ro.id))h+=`<div class="card trk"><div class="trkh"><b>Seu motorista</b><span>Ainda não definido</span></div><div class="trki"><small>Assim que a logística definir o motorista no SimpliRoute, o nome dele aparece aqui${ro.data===hoje()?' e você acompanha o carro chegando':''}.</small></div></div>`;
@@ -421,7 +433,7 @@ function render(){
       <h3>Pacientes na ordem da rota</h3><ol class="pac">`;
     ro.pacientes.forEach(p=>{const ped=ro.pedidos.find(q=>q.ordem===p.ordem);const st=ped?ST[ped.status]||['',''] :null;
       h+=`<li><span class="num">${esc(p.ordem)}</span><div class="pi"><b>${esc(p.nome)}</b><span>${p.hora?esc(p.hora)+' previsto':''}${p.hora&&p.bairro?' · ':''}${esc(p.bairro||'')}${p.janela?' · janela '+esc(p.janela):''}</span>${p.endereco?`<small>${esc(p.endereco)}</small>`:''}${ped?`<span class="chip ${st[1]}">${ped.status==='pendente'?'Pedido enviado':st[0]==='OK'?'OK da logística':'Pedido recusado'}</span>`:''}</div>
-      <button class="btn line nec" type="button" data-pac="${esc(p.ordem)}" aria-label="Indicar necessidade do paciente ${esc(p.nome)}">Indicar necessidade do paciente</button></li>`});
+      ${pedidosAbertos(ro)?`<button class="btn line nec" type="button" data-pac="${esc(p.ordem)}" aria-label="Indicar necessidade do paciente ${esc(p.nome)}">Indicar necessidade do paciente</button>`:''}</li>`});
     h+='</ol>';
     if(!ro.confirmado_em)h+=`<button class="btn wine" type="button" data-a="confirmar"${S.busy?' disabled':''}>Rota OK, sem mais mudanças</button>`;
   }else if(S.tela==='chat'){h+=chatTela(ro)
@@ -433,15 +445,16 @@ function render(){
      <form id="fped" novalidate><fieldset><legend>Qual a necessidade do paciente?</legend>
      ${Object.entries(TIPOS).map(([k,v])=>`<button type="button" class="opt" data-tipo="${k}" aria-pressed="${S.tipo===k}">${v}</button>`).join('')}</fieldset>
      ${S.tipo==='horario_fixo'||S.tipo==='nao_antes'?`<div class="row" style="margin-top:12px"><label class="fl">${S.tipo==='nao_antes'?'A partir de':'De'}<input id="de" type="time" required></label>${S.tipo==='horario_fixo'?'<label class="fl">Até<input id="ate" type="time" required></label>':''}</div>`:''}
-     <label class="fl" style="margin-top:12px">Motivo<textarea id="mot" maxlength="500" placeholder="Ex.: paciente faz diálise às 11h" required></textarea></label>
+     <label class="fl" style="margin-top:12px">Motivo<select id="mot" required>${motOpts('')}</select></label>
+     <p class="m" style="margin:8px 0 0;font-size:12.5px;color:var(--muted)">Pedidos até ${corteTxt(ro)}. A ordem da rota é definida pela logística, buscando o menor caminho e tempo.</p>
      <button class="btn sun" type="submit" style="margin-top:12px;width:100%"${S.busy?' disabled':''}>${S.busy?'Enviando…':'Enviar pedido à logística'}</button></form>`;
   }else{
     if(!ro.pedidos.length)h+='<p class="empty">Você ainda não fez pedidos para esta rota.</p>';
     ro.pedidos.forEach(q=>{const st=ST[q.status]||[q.status,'pend'];const jan=q.tipo==='horario_fixo'?' · '+(q.de||'?')+' às '+(q.ate||'?'):q.tipo==='nao_antes'?' · a partir de '+(q.de||'?'):'';
-      h+=`<article class="ped"><div class="h"><b>${esc(TIPOS[q.tipo]||(q.tipo==='trocar_ordem'?'Trocar a ordem do atendimento':q.tipo))}</b><span class="chip ${st[1]}" style="margin:0">${st[0]}</span></div>
+      h+=`<article class="ped"><div class="h"><b>${esc(TIPOS[q.tipo]||TIPOS_ANT[q.tipo]||q.tipo)}</b><span class="chip ${st[1]}" style="margin:0">${st[0]}</span></div>
        <span style="font-size:13px">${esc(q.ordem)}. ${esc(q.paciente)}${esc(jan)}</span>
        <span class="m">${q.motivo?'“'+esc(q.motivo)+'” · ':''}enviado às ${hm(q.criado_em)}</span>
-       ${q.status!=='pendente'?`<div class="resp ${st[1]}"><b>${q.status==='questionada'?'Pergunta da logística':st[1]==='ok'?'OK da logística':'Resposta da logística'}</b>${q.resposta?`<span>${esc(q.resposta)}</span>`:''}</div>`:''}${q.justificativa?`<div class="resp pend"><b>Sua justificativa</b><span>${esc(q.justificativa)}</span></div>`:''}${q.status==='questionada'&&!S.leitura?`<form class="jform" data-just="${q.id}" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><label class="fl">Sua resposta<textarea name="t" maxlength="500" required placeholder="Explique por que o paciente precisa desse horário">${esc((S.jd||{})[q.id]||'')}</textarea></label><button class="btn sun" type="submit">Enviar justificativa</button></form>`:''}</article>`});
+       ${q.status!=='pendente'?`<div class="resp ${st[1]}"><b>${q.status==='questionada'?'Pergunta da logística':st[1]==='ok'?'OK da logística':'Resposta da logística'}</b>${q.resposta?`<span>${esc(q.resposta)}</span>`:''}</div>`:''}${q.justificativa?`<div class="resp pend"><b>Sua justificativa</b><span>${esc(q.justificativa)}</span></div>`:''}${q.status==='questionada'&&!S.leitura?`<form class="jform" data-just="${q.id}" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><label class="fl">Sua resposta<select name="t" required>${motOpts((S.jd||{})[q.id]||'')}</select></label><button class="btn sun" type="submit">Enviar justificativa</button></form>`:''}</article>`});
     h+=`<button class="btn line" type="button" data-a="atualizar" style="align-self:center">Atualizar</button>`;
   }
   if(S.tela!=='chat'&&S.tela!=='chatresp')h+=`<p class="lgpd">Dados de pacientes são sigilosos (LGPD). Não compartilhe prints desta tela.</p>`;h+='</main>';
@@ -484,7 +497,8 @@ document.addEventListener('submit',async e=>{
     const ro=rotaAtual(),de=$('#de')?$('#de').value:'',ate=$('#ate')?$('#ate').value:'',mot=$('#mot').value.trim();
     if((S.tipo==='horario_fixo'&&(!de||!ate))||(S.tipo==='nao_antes'&&!de)){toast('Informe o horário.');return}
     if(S.tipo==='horario_fixo'&&de>=ate){toast('O horário final precisa ser depois do inicial.');return}
-    if(!mot){toast('Escreva o motivo do pedido.');$('#mot').focus();return}
+    if(!pedidosAbertos(ro)){toast('O prazo de pedidos para esta rota encerrou.');S.tela='rota';render();return}
+    if(!MOTIVOS.includes(mot)){toast('Escolha o motivo na lista.');$('#mot').focus();return}
     S.busy=true;render();
     try{const r=await rpc('app_pedir',{p_token:S.token,p_rota:ro.id,p_ordem:+S.sel,p_tipo:S.tipo,p_de:de,p_ate:ate,p_motivo:mot});
       S.busy=false;if(!r.ok){if(r.erro==='sessao')return sair('Sua sessão expirou. Entre de novo.');toast(r.erro);render();return}
@@ -496,7 +510,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.dia){S.dia=b.dataset.dia;if(S.tela==='chat'||S.tela==='chatresp')S.tela='rota';render();return}
   if(S.leitura&&(b.dataset.pac||['confirmar','embarquei','instalar'].includes(b.dataset.a))){toast('Modo visualização: ações do médico estão desativadas.');return}
-  if(b.dataset.pac){S.sel=b.dataset.pac;S.tipo='horario_fixo';S.tela='pedido';render();window.scrollTo(0,0);return}
+  if(b.dataset.pac){if(!pedidosAbertos(rotaAtual())){toast('O prazo de pedidos para esta rota encerrou.');render();return}S.sel=b.dataset.pac;S.tipo='horario_fixo';S.tela='pedido';render();window.scrollTo(0,0);return}
   if(b.dataset.pronta!=null){enviaChat(CH.d.respostas[+b.dataset.pronta],true);return}
   if(b.dataset.rup){const i=+b.dataset.rup;if(i>0){[CH.ed[i-1],CH.ed[i]]=[CH.ed[i],CH.ed[i-1]];render()}return}
   if(b.dataset.rdel){CH.ed.splice(+b.dataset.rdel,1);render();return}
@@ -537,23 +551,32 @@ render();if(S.token){carregar().then(()=>{abreChatHash(location.hash);carregaRes
 
 /* justificativa pedida pela logística */
 document.addEventListener('input',e=>{const f=e.target.closest&&e.target.closest('form[data-just]');if(f){S.jd=S.jd||{};S.jd[f.dataset.just]=e.target.value}});
-document.addEventListener('submit',async e=>{const f=e.target;if(!f.dataset||!f.dataset.just)return;e.preventDefault();const t=(f.querySelector('textarea').value||'').trim();if(t.length<5){toast('Escreva a justificativa.');return}
+document.addEventListener('submit',async e=>{const f=e.target;if(!f.dataset||!f.dataset.just)return;e.preventDefault();const t=(f.querySelector('select').value||'').trim();if(!MOTIVOS.includes(t)){toast('Escolha o motivo na lista.');return}
  const bt=f.querySelector('button');bt.disabled=true;try{const r=await rpc('app_justificar',{p_token:S.token,p_id:+f.dataset.just,p_texto:t});if(!r.ok){if(r.erro==='sessao')return sair('Sua sessão expirou. Entre de novo.');bt.disabled=false;toast(r.erro||'Não foi possível enviar.');return}
  if(S.jd)delete S.jd[f.dataset.just];toast('Justificativa enviada à logística.');await carregar()}catch(x){bt.disabled=false;toast('Não foi possível enviar agora.')}});
 
 /* Canal direto com a Logística (e avisos para todos) */
-function logTela(){let h=`<div class="card" style="padding:14px;display:flex;flex-direction:column;gap:4px"><b style="font-size:17px">Canal com a Logística</b><small style="color:var(--muted);font-size:12.5px">Fale com a Logística a qualquer hora, sem depender da rota. Os avisos gerais também aparecem aqui.</small></div>`;
+function logTela(){let h=`<div class="card" style="padding:14px;display:flex;flex-direction:column;gap:4px"><b style="font-size:17px">Canal com a Logística</b><small style="color:var(--muted);font-size:12.5px">Mensagens curtas, sem listas de pacientes. Para pedir mudança na rota use <b>Indicar necessidade do paciente</b>, até as 15h do dia anterior. A ordem da rota é definida pela Logística.</small></div>`;
  if(LG.err)h+=`<p class="err" role="alert">${esc(LG.err)}</p>`;
  if(LG.msgs==null)return h+'<p class="empty">Abrindo a conversa…</p>';
  h+='<div class="bubs" aria-live="polite">';if(!LG.msgs.length)h+='<p class="empty" style="padding:16px">Nenhuma mensagem ainda.</p>';
  LG.msgs.forEach(m=>{const eu=m.de==='usuario';const hoje=new Date(m.em).toDateString()===new Date().toDateString();h+=`<div class="bub${eu?' eu':' cen'}">${eu?'':`<small style="margin:0 0 2px;font-weight:700">${m.aviso?'📢 Aviso da Logística':'Logística · '+esc(String(m.autor||'').split(' ')[0])}</small>`}${esc(m.texto)}<small>${hoje?hm(m.em):new Date(m.em).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+hm(m.em)}</small></div>`});
  h+='</div>';if(S.leitura)return h;
- return h+`<div class="chatfoot"><form class="envia" id="flogp"><label for="ltxt" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Mensagem para a Logística</label><input id="ltxt" maxlength="800" autocomplete="off" placeholder="Mensagem para a Logística" value="${esc(LG.txt)}"><button type="submit"${LG.busy?' disabled':''}>Enviar</button></form></div>`}
+ return h+`<div class="chatfoot"><form class="envia" id="flogp"><label for="ltxt" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Mensagem para a Logística</label><input id="ltxt" maxlength="200" autocomplete="off" placeholder="Mensagem curta para a Logística" value="${esc(LG.txt)}"><button type="submit"${LG.busy?' disabled':''}>Enviar</button></form></div>`}
 function fimLog(){const l=document.querySelector('.bub:last-child');if(l)l.scrollIntoView({block:'end'})}
 async function carregaLog(sil){try{const r=await rpc('app_canal',{p_token:S.token,p_ler:true});if(!r.ok){if(r.erro==='sessao')return sair('Sua sessão expirou. Entre de novo.');LG.err=r.erro;LG.msgs=LG.msgs||[];render();return}
  const mudou=!LG.msgs||LG.msgs.length!==r.msgs.length;LG.msgs=r.msgs;LG.nl=r.nao_lidas||0;LG.err='';if(S.tela==='log'&&(mudou||!sil)){const f=document.activeElement&&document.activeElement.id==='ltxt';render();fimLog();if(f){const i=document.getElementById('ltxt');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}}}catch(e){if(!sil){LG.err='Não foi possível abrir a conversa agora.';LG.msgs=LG.msgs||[];render()}}}
 async function contaLog(){try{const r=await rpc('app_canal',{p_token:S.token,p_ler:false});if(r&&r.ok&&r.nao_lidas!==LG.nl){LG.nl=r.nao_lidas;if(S.tela!=='pedido'&&S.tela!=='chat')render()}}catch(e){}}
-async function enviaLog(){const t=String(LG.txt||'').trim();if(!t||LG.busy)return;LG.busy=true;render();
+/* Barreira contra listas de pacientes no canal: mensagem curta e sem cara de lista (a conferência final também é feita no servidor) */
+function pareceLista(t){const x=String(t||'');
+ if(x.length>200)return true;
+ if((x.match(/[,;\n\/]/g)||[]).length>=3)return true;
+ if((x.match(/(^|\s)\d{1,2}\s*[-.)º°]/g)||[]).length>=2)return true;
+ if((x.match(/\s(e|,)\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zçãõáéíóúâêô]+\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zçãõáéíóúâêô]+/g)||[]).length>=2)return true;
+ return (x.match(/[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zçãõáéíóúâêô]{2,}/g)||[]).length>=6}
+async function enviaLog(){const t=String(LG.txt||'').trim();if(!t||LG.busy)return;
+ if(pareceLista(t)){toast('Não envie listas de pacientes por aqui. Use "Indicar necessidade do paciente" na rota, até as 15h do dia anterior.');return}
+ LG.busy=true;render();
  try{const r=await rpc('app_canal_enviar',{p_token:S.token,p_texto:t});LG.busy=false;if(!r.ok){if(r.erro==='sessao')return sair('Sua sessão expirou. Entre de novo.');toast(r.erro);render();return}
   LG.txt='';LG.msgs=r.msgs;render();fimLog();const i=document.getElementById('ltxt');if(i)i.focus()}catch(x){LG.busy=false;toast('Não foi possível enviar agora.');render()}}
 document.addEventListener('input',e=>{if(e.target.id==='ltxt')LG.txt=e.target.value});
