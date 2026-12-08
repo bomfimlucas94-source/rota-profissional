@@ -1140,8 +1140,12 @@ async function carregarLoc(sil){if(!S.token||!LOGI())return;try{const r=await rp
 async function locApi(acao,extra){const r=await fetch(SB+'/functions/v1/localizacoes',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({token:S.token,acao,...(extra||{})})}).then(r=>r.json());
  if(!r.ok&&r.erro==='sessao'){sair('Sua sessão expirou. Entre de novo.');throw new Error('sessao')}return r}
 const kmT=m=>m==null?'—':m<1000?m+' m':(m/1000).toFixed(1).replace('.',',')+' km';
+function baixaLocCsv(){const c=v=>'"'+String(v??'').replace(/"/g,'""')+'"',n=v=>v==null||v===''?'':String(v).replace('.',',');
+ const L=[['Paciente','Endereço no SimpliRoute','Latitude','Longitude','Precisão do GPS (m)','Diferença para o pin antigo (m)','Situação','Enviado por','Carro','Enviado em','Tratado por','Tratado em','Data da rota','Referência do motorista'].map(c).join(';')];
+ (LC.itens||[]).forEach(e=>L.push([e.paciente,e.endereco,n(e.lat),n(e.lng),e.prec,e.dist_m!=null?Math.round(e.dist_m):'',e.status,e.motorista,e.placa,e.criado_em?new Date(e.criado_em).toLocaleString('pt-BR'):'',e.tratado_por,e.tratado_em?new Date(e.tratado_em).toLocaleString('pt-BR'):'',e.data,e.nota].map(c).join(';')));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='localizacoes-'+LC.st+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function renderLoc(){if(LC.itens===null&&!LC._q){LC._q=1;setTimeout(()=>{LC._q=0;carregarLoc()},0)}
- let h=`<div class="bar"><div class="rteq" role="tablist" aria-label="Situação">${[['pendente','Pendentes'],['aplicada','Aplicadas'],['recusada','Recusadas']].map(([k,t])=>`<button type="button" role="tab" data-lcst="${k}" aria-selected="${LC.st===k}" class="${LC.st===k?'on':''}">${t}${k==='pendente'&&LC.pend?` <b>${LC.pend}</b>`:''}</button>`).join('')}</div><span class="sp"></span><span class="upd">${LC.at?'Atualizado às '+hh(LC.at):''}</span></div>`;
+ let h=`<div class="bar"><div class="rteq" role="tablist" aria-label="Situação">${[['pendente','Pendentes'],['aplicada','Aplicadas'],['recusada','Recusadas']].map(([k,t])=>`<button type="button" role="tab" data-lcst="${k}" aria-selected="${LC.st===k}" class="${LC.st===k?'on':''}">${t}${k==='pendente'&&LC.pend?` <b>${LC.pend}</b>`:''}</button>`).join('')}</div><span class="sp"></span>${LC.itens&&LC.itens.length?'<button class="btn ghost sm" type="button" data-lccsv="1" title="Planilha com paciente, endereço, latitude e longitude para levar ao sistema interno">Baixar planilha (CSV)</button>':''}<span class="upd">${LC.at?'Atualizado às '+hh(LC.at):''}</span></div>`;
  if(LC.err)h+=`<p class="err" role="alert">${esc(LC.err)}</p>`;
  if(LC.itens===null)return h+'<div class="empty">Carregando…</div>';
  if(!LC.itens.length)return h+`<div class="empty">${LC.st==='pendente'?'Nenhuma localização esperando conferência. Quando um motorista enviar a localização de uma casa pelo app, ela aparece aqui.':'Nada por aqui ainda.'}</div>`;
@@ -1171,7 +1175,8 @@ async function locMapa(){const slot=document.getElementById('lcmapa-slot');if(!s
  if(e.prec)L.circle([e.lat,e.lng],{radius:e.prec,color:'#1d6b3a',weight:1,fillOpacity:.08}).addTo(LC.lay);
  if(e.lat_sr!=null){L.marker([e.lat_sr,e.lng_sr],{icon:pin('#8f1d2b','Pin no SimpliRoute')}).addTo(LC.lay);L.polyline([[e.lat_sr,e.lng_sr],[e.lat,e.lng]],{noClip:true,color:'#8f1d2b',weight:2,dashArray:'6 6'}).addTo(LC.lay);pts.push([e.lat_sr,e.lng_sr])}
  const enq=()=>{LC.map.invalidateSize(false);if(pts.length>1)LC.map.fitBounds(pts,{padding:[50,50],maxZoom:17});else LC.map.setView(pts[0],17)};enq();setTimeout(enq,60)}
-document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-lc],[data-lcst],[data-lca]');if(!b)return;const d=b.dataset;
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-lc],[data-lcst],[data-lca],[data-lccsv]');if(!b)return;const d=b.dataset;
+ if(d.lccsv){baixaLocCsv();return}
  if(d.lc){LC.sel=+d.lc;render();return}
  if(d.lcst){LC.st=d.lcst;LC.itens=null;LC.sel=null;render();carregarLoc();return}
  const it=(LC.itens||[]).find(x=>x.id===LC.sel);if(!it||LC.busy)return;
