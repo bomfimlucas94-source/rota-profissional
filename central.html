@@ -1681,13 +1681,32 @@ function rtEst(d,ord){const M=new Map(d.rota.visitas.map(v=>[String(v.id),v]));
 RT.end=null;
 async function endApi(acao,extra){const r=await fetch(SB+'/functions/v1/visita-endereco',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({token:S.token,acao,...(extra||{})})}).then(r=>r.json());
  if(!r.ok&&r.erro==='sessao'){sair('Sua sessão expirou. Entre de novo.');throw new Error('sessao')}return r}
+/* Busca de endereço feita pelo próprio navegador (o Nominatim e o Photon bloqueiam os servidores do Supabase com 403); o servidor fica só como reserva. */
+async function geoBusca(q){q=String(q||'').trim().replace(/\s+/g,' ').slice(0,200);
+ const semNum=q.replace(/\b(n[ºo°.]?\s*)?\d+[a-zA-Z]?\b/gi,' ').replace(/\s+/g,' ').trim();
+ const comCid=t=>/rio de janeiro|niter|duque de caxias|nova igua|s[aã]o gon[cç]alo/i.test(t)?t:t+', Rio de Janeiro, RJ';
+ const vars=[{t:comCid(q),a:false},{t:q,a:false}];if(semNum.length>=4&&semNum!==q)vars.push({t:comCid(semNum),a:true});
+ const res=[],vistos=new Set(),dbg=[],noBR=(la,lo)=>isFinite(la)&&isFinite(lo)&&la>-34&&la<6&&lo>-74&&lo<-34;
+ const add=(txt,la,lo,a)=>{if(!noBR(la,lo))return;const k=la.toFixed(4)+','+lo.toFixed(4);if(vistos.has(k))return;vistos.add(k);res.push({txt:String(txt).slice(0,160),lat:la,lng:lo,aprox:a})};
+ const get=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{return await fetch(u,{signal:c.signal,headers:{'Accept-Language':'pt-BR'}})}finally{clearTimeout(t)}};
+ for(const v of vars){if(res.length>=5)break;
+  try{const r=await get('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=br&viewbox=-43.8,-22.7,-42.9,-23.1&q='+encodeURIComponent(v.t));
+   if(r.ok){const j=await r.json();(Array.isArray(j)?j:[]).forEach(x=>add(x.display_name||'',+x.lat,+x.lon,v.a));dbg.push('N'+r.status+':'+(Array.isArray(j)?j.length:0))}else dbg.push('N'+r.status)}catch(e){dbg.push('N:falhou')}
+  if(res.length>=5)break;
+  try{const r=await get('https://photon.komoot.io/api/?limit=5&lat=-22.93&lon=-43.3&q='+encodeURIComponent(v.t));
+   if(r.ok){const j=await r.json();(j.features||[]).forEach(f=>{const p=f.properties||{},c=f.geometry&&f.geometry.coordinates||[];if(p.countrycode&&String(p.countrycode).toUpperCase()!=='BR')return;add([p.name,p.housenumber,p.street,p.district||p.suburb,p.city].filter(Boolean).join(', '),+c[1],+c[0],v.a)});dbg.push('P'+r.status+':'+((j.features||[]).length))}else dbg.push('P'+r.status)}catch(e){dbg.push('P:falhou')}
+  await new Promise(r=>setTimeout(r,1100))}
+ return{ok:true,res:res.slice(0,6),dbg:dbg.join(' ')}}
+async function buscaEnd(q){let r=null;try{r=await geoBusca(q)}catch(e){}
+ if(r&&r.res.length)return r;
+ try{const s=await endApi('buscar',{q});if(s.ok&&s.res.length)return s;return r||s}catch(e){if(e.message==='sessao')throw e;return r||{ok:false,erro:e.message}}}
 async function rtEndAbre(id){if(RT.end&&RT.end.id===id){RT.end=null;render();return}
  RT.end={id,busy:'ver',q:'',res:null,sel:null,pick:false,err:'',atual:null};render();
  try{const r=await endApi('ver',{visita:+id});if(!RT.end||RT.end.id!==id)return;RT.end.busy='';
   if(r.ok){RT.end.atual=r;RT.end.q=r.endereco||''}else RT.end.err=r.erro||'Não consegui ler a visita.'}catch(e){if(RT.end)RT.end.busy='';if(RT.end&&e.message!=='sessao')RT.end.err=e.message}render()}
 async function rtEndBusca(){const E=RT.end;if(!E)return;const q=(E.q||'').trim();if(q.length<4){E.err='Digite o endereço com rua e número.';render();return}
  E.busy='buscar';E.err='';render();
- try{const r=await endApi('buscar',{q});if(!RT.end)return;RT.end.busy='';if(r.ok){RT.end.res=r.res;if(!r.res.length)RT.end.err='Não achei esse endereço. Tente só a rua e o bairro, ou marque o ponto no mapa.'+(r.dbg?' ('+r.dbg+')':'')}else RT.end.err=r.erro}catch(e){if(RT.end)RT.end.busy='';if(RT.end&&e.message!=='sessao')RT.end.err=e.message}render()}
+ try{const r=await buscaEnd(q);if(!RT.end)return;RT.end.busy='';if(r.ok){RT.end.res=r.res;if(!r.res.length)RT.end.err='Não achei esse endereço. Tente só a rua e o bairro, ou marque o ponto no mapa.'+(r.dbg?' ('+r.dbg+')':'')}else RT.end.err=r.erro}catch(e){if(RT.end)RT.end.busy='';if(RT.end&&e.message!=='sessao')RT.end.err=e.message}render()}
 async function rtEndSalva(){const E=RT.end;if(!E||!E.sel||E.busy)return;const v=((RT.plano&&RT.plano.rotas)||[]).flatMap(r=>r.visitas).find(x=>String(x.id)===E.id);if(!v)return;
  const a=E.atual&&E.atual.lat!=null?E.atual:{lat:+v.lat,lng:+v.lng},km=a&&isFinite(a.lat)&&+a.lat?rtHav(+a.lat,+a.lng,E.sel.lat,E.sel.lng)/1.35:null;
  if(!confirm(`Alterar o endereço de ${v.titulo} no SimpliRoute?\n\nNovo ponto: ${E.sel.txt}${km!=null?`\nDistância do ponto atual: ${km.toFixed(1).replace('.',',')} km`:''}\n\nIsso muda a visita no SimpliRoute para todos.`))return;
@@ -1727,7 +1746,7 @@ function rtDepDe(rid){const r=((RT.plano&&RT.plano.rotas)||[]).find(x=>x.id===ri
 async function rtBasesCarrega(){if(RT.bases.ok||RT.bases._p)return;RT.bases._p=1;
  try{const r=await rpc('eq_bases',{p_token:S.token});if(r&&r.ok)(r.bases||[]).forEach(b=>{if(b.chave==='enf')RT.bases.enf=b;else if(String(b.chave).startsWith('prof:'))RT.bases.prof[String(b.chave).slice(5)]=b})}catch(e){}
  if(!rtBOk(RT.bases.enf)){try{const c=JSON.parse(localStorage.getItem('lg-baseenf')||'null');if(rtBOk(c))RT.bases.enf=c}catch(e){}}
- if(!rtBOk(RT.bases.enf)){try{const r=await endApi('buscar',{q:BASE_ENF_Q});const x=r.ok&&r.res&&r.res[0];if(x){RT.bases.enf={lat:x.lat,lng:x.lng,txt:BASE_ENF_TXT,auto:true};try{localStorage.setItem('lg-baseenf',JSON.stringify(RT.bases.enf))}catch(e){}}}catch(e){if(e.message==='sessao')return}}
+ if(!rtBOk(RT.bases.enf)){try{const r=await buscaEnd(BASE_ENF_Q);const x=r.ok&&r.res&&r.res[0];if(x){RT.bases.enf={lat:x.lat,lng:x.lng,txt:BASE_ENF_TXT,auto:true};try{localStorage.setItem('lg-baseenf',JSON.stringify(RT.bases.enf))}catch(e){}}}catch(e){if(e.message==='sessao')return}}
  RT.bases.ok=true;RT.bases._p=0;rtBasesAplica();render();if(RT.map)rtDesenha(true)}
 function rtBasesAplica(){if(AJ.d)AJ.d.dep=rtDepDe(AJ.route);RT.props={};RT.res=null}
 function rtBTit(r){return r.equipe==='enfermagem'?'Base da enfermagem':'Casa de '+rtNome(r)}
@@ -1749,7 +1768,7 @@ function rtBaseHtml(r){if(!r)return '';const enf=r.equipe==='enfermagem',d=rtDep
   <div class="rtendbt"><button type="button" class="btn wine sm" data-rtbs="salva"${!B.sel||oc?' disabled':''}>${B.busy==='salvar'?'Salvando…':'Salvar'}</button><button type="button" class="btn ghost sm" data-rtbs="fecha">Cancelar</button></div></div>`;return h}
 async function rtBsBusca(){const B=RT.bs;if(!B)return;const q=(B.q||'').trim();if(q.length<4){B.err='Digite o endereço com rua e número.';render();return}
  B.busy='buscar';B.err='';render();
- try{const r=await endApi('buscar',{q});if(!RT.bs)return;RT.bs.busy='';if(r.ok){RT.bs.res=r.res;if(!r.res.length)RT.bs.err='Não achei esse endereço. Tente só a rua e o bairro, ou marque o ponto no mapa.'}else RT.bs.err=r.erro}catch(e){if(RT.bs)RT.bs.busy='';if(RT.bs&&e.message!=='sessao')RT.bs.err=e.message}render()}
+ try{const r=await buscaEnd(q);if(!RT.bs)return;RT.bs.busy='';if(r.ok){RT.bs.res=r.res;if(!r.res.length)RT.bs.err='Não achei esse endereço. Tente só a rua e o bairro, ou marque o ponto no mapa.'}else RT.bs.err=r.erro}catch(e){if(RT.bs)RT.bs.busy='';if(RT.bs&&e.message!=='sessao')RT.bs.err=e.message}render()}
 async function rtBsSalva(){const B=RT.bs;if(!B||!B.sel||B.busy)return;const r=((RT.plano&&RT.plano.rotas)||[]).find(x=>x.id===B.rid);if(!r)return;
  const enf=r.equipe==='enfermagem',chave=enf?'enf':'prof:'+rtBp(r),txt=B.sel.txt==='Ponto marcado no mapa'?(enf?BASE_ENF_TXT:'Ponto marcado no mapa'):B.sel.txt;
  if(!enf&&!rtBp(r)){B.err='Esta rota não tem médico identificado.';render();return}
