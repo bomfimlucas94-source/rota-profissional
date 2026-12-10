@@ -72,7 +72,7 @@ async function anexaFotoGeotab(b64: string, nome: string, deviceId: string, driv
     const bin = Uint8Array.from(atob(b64.replace(/^data:[^,]+,/, "")), (c) => c.charCodeAt(0));
     if (bin.length > 9e6) { await log(motId, "geotab_foto", false, "foto grande demais: " + bin.length); return null; }
     const agora = iso();
-    const id = await gt("Add", { typeName: "MediaFile", entity: { name: nome, device: { id: deviceId }, driver: { id: driverId }, mediaType: "Image", fromDate: agora, toDate: agora } });
+    const id = await gt("Add", { typeName: "MediaFile", entity: { name: nome, device: { id: deviceId }, driver: { id: driverId }, mediaType: "Image", fromDate: agora, toDate: agora, solutionId: "minharota-inspecao" } });
     if (!id) return null;
     const lay = ["rpc", "campos"] as const;
     for (let i = 0; i < lay.length; i++) {
@@ -100,7 +100,7 @@ async function diagFotoGeotab(deviceId: string, driverId: string) {
   const png = Uint8Array.from(atob("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=="), (c) => c.charCodeAt(0));
   const out: any[] = [];
   const agora = iso();
-  const id = await gt("Add", { typeName: "MediaFile", entity: { name: "diagnostico.jpg", device: { id: deviceId }, driver: { id: driverId }, mediaType: "Image", fromDate: agora, toDate: agora } });
+  const id = await gt("Add", { typeName: "MediaFile", entity: { name: "diagnostico.jpg", device: { id: deviceId }, driver: { id: driverId }, mediaType: "Image", fromDate: agora, toDate: agora, solutionId: "minharota-inspecao" } });
   out.push({ passo: "add_mediafile", id });
   const camposFile = ["file", "files", "mediaFile"];
   const layouts: [string, (fd: FormData, params: any) => void][] = [
