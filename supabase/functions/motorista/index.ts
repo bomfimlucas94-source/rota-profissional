@@ -94,6 +94,38 @@ async function anexaFotoGeotab(b64: string, nome: string, deviceId: string, driv
   } catch (e) { await log(motId, "geotab_foto", false, (e as Error).message); return null; }
 }
 
+
+// diagnóstico (sem foto de ninguém): cria um MediaFile de teste, tenta cada formato de envio, devolve a resposta crua do Geotab e apaga o teste
+async function diagFotoGeotab(deviceId: string, driverId: string) {
+  const png = Uint8Array.from(atob("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=="), (c) => c.charCodeAt(0));
+  const out: any[] = [];
+  await gt("Get", { typeName: "Device", search: { id: deviceId }, resultsLimit: 1 });
+  const agora = iso();
+  const id = await gt("Add", { typeName: "MediaFile", entity: { name: "diagnostico.jpg", device: { id: deviceId }, driver: { id: driverId }, mediaType: "Image", fromDate: agora, toDate: agora } });
+  out.push({ passo: "add_mediafile", id });
+  const camposFile = ["file", "files", "mediaFile"];
+  const layouts: [string, (fd: FormData, params: any) => void][] = [
+    ["JSON-RPC", (fd, p) => fd.append("JSON-RPC", JSON.stringify({ method: "UploadMediaFile", params: p }))],
+    ["method+params", (fd, p) => { fd.append("method", "UploadMediaFile"); fd.append("params", JSON.stringify(p)); }],
+    ["jsonrpc-id", (fd, p) => fd.append("JSON-RPC", JSON.stringify({ id: 1, method: "UploadMediaFile", params: p }))],
+  ];
+  for (const [ln, f] of layouts) for (const cf of camposFile) {
+    try {
+      const fd = new FormData(); f(fd, { mediaFile: { id }, credentials: SESS!.cred });
+      fd.append(cf, new Blob([png], { type: "image/jpeg" }), "diagnostico.jpg");
+      const r = await fetch(`https://${SESS!.srv}/apiv1`, { method: "POST", body: fd });
+      const t = (await r.text()).replace(/"sessionId":"[^"]*"/g, '"sessionId":"…"').slice(0, 220);
+      out.push({ layout: ln, campo: cf, http: r.status, resp: t });
+      if (r.ok && !/"error"/.test(t)) { out.push({ ok: true }); break; }
+    } catch (e) { out.push({ layout: ln, campo: cf, erro: (e as Error).message }); }
+    if (out.some((o) => o.ok)) break;
+  }
+  const mf = await gt("Get", { typeName: "MediaFile", search: { id }, resultsLimit: 1 }).catch((e: Error) => ({ erro: e.message }));
+  out.push({ passo: "estado_final", status: mf?.[0]?.status ?? mf });
+  await gt("Remove", { typeName: "MediaFile", entity: { id } }).catch(() => {});
+  return out;
+}
+
 // ---- SimpliRoute ----
 const SR = "https://api.simpliroute.com";
 const SR_INTEGRACAO = 624091; // usuário co-motorista "Integração minha rota"
@@ -347,13 +379,14 @@ Deno.serve(async (req: Request) => {
     if (!me?.id) return out({ ok: false, erro: "sessao" });
     mid = me.id;
     // visualização da Logística (aberta pela Central): só leitura
-    if (me.leitura && !["estado", "rota"].includes(acao)) return out({ ok: false, leitura: true, erro: "Visualização da Logística: aqui só dá para ver. Nada é alterado." });
+    if (me.leitura && !["estado", "rota", "diag_foto"].includes(acao)) return out({ ok: false, leitura: true, erro: "Visualização da Logística: aqui só dá para ver. Nada é alterado." });
     const turno = me.turno;
     const terc = me.tipo === "terceiro";
     // terceirizado: toda ação com GPS do celular também vira posição (reserva para quando o Traccar não manda)
     if (terc && turno && !me.leitura && b.lat != null && b.lng != null && isFinite(+b.lat) && isFinite(+b.lng))
       await rpc("srv_gps_ponto", { p_codigo: null, p_mot: me.id, p_lat: +b.lat, p_lng: +b.lng, p_em: null, p_vel: null, p_prec: b.prec != null ? +b.prec : null, p_bat: null, p_fonte: "app" });
     if (acao === "posicao") return out({ ok: true });
+    if (acao === "diag_foto") { try { const dv = (await gt("Get", { typeName: "Device", search: { name: "TYD9B83" }, resultsLimit: 1 }))?.[0]; return out({ ok: true, r: await diagFotoGeotab(dv.id, me.geotab_id) }); } catch (e) { return out({ ok: false, erro: (e as Error).message }); } }
 
     if (terc && acao === "entrar") {
       if (turno) return out({ ok: true, turno });
