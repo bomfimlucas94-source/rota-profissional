@@ -118,7 +118,8 @@ async function rotasDoMotorista(srId: number, dia: string) {
 }
 // Tipos de visita (visit_type do SimpliRoute) que são ENTREGA e exigem foto do protocolo assinado.
 // PREENCHER com os valores reais (ex.: ["entrega"]). Vazio = a foto não é exigida em nenhum tipo.
-const ENTREGA_TIPOS: string[] = [];
+// Entrega de material: rota, acréscimo, mudança de PAD, admissão. (Falta/pendência, aparelho, prontuário e retirada: códigos a confirmar.)
+const ENTREGA_TIPOS: string[] = ["rota_log", "acr_log", "pad_log", "adm_log"];
 const normT = (t: unknown) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 // entrega = tipo listado acima OU qualquer tipo cujo nome contenha "entrega"
 const ehEntrega = (t: unknown) => { const n = normT(t); return !!n && (ENTREGA_TIPOS.map(normT).includes(n) || n.includes("entrega")); };
