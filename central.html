@@ -328,6 +328,7 @@ body.cl main{max-width:none;padding:16px 24px 40px}
 .rtrgs{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}.rtrg{font-size:13px;display:flex;gap:8px;align-items:center}.rtrg small{color:var(--muted)}.rtrg.off{opacity:.5}.rtprio{font-size:12px;color:var(--muted);margin:2px 0 10px}.rtmt{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rtmt small{color:var(--muted)}.rtres3{margin-top:10px;font-size:13px;background:#f1faf4;border:1px solid #b7dfc3;border-radius:10px;padding:8px 10px}
 .rtcomp{background:#fff;border:1px solid var(--warm);border-radius:12px;padding:10px 12px;margin:10px 0}.rtcomp h4{margin:0 0 6px;font-size:13px}.rtcomp table{width:100%;border-collapse:collapse;font-size:13px}.rtcomp th,.rtcomp td{text-align:left;padding:4px 6px;border-bottom:1px solid #f0e8e0}.rtcomp th{font-weight:600;color:var(--muted)}.rtmelhor{color:#256b3a;font-weight:700}.rtpior{color:#9a1f1f;font-weight:700}.rtmv{font-size:12px;margin:8px 0 4px}.rtcomp small{color:var(--muted)}
 .rtfix{cursor:pointer;background:#fff}.rtfix.on{background:#fff3cf;border-color:#e0b64a}.rtv.fix{box-shadow:inset 3px 0 0 #e0b64a}.rtlote{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}.rtlote small{color:var(--muted);font-size:12px}.rtsem.ok{color:#256b3a}.rtsem.warn{color:#8a5a00}.rtsem.bad{color:#9a1f1f}
+.rtbase{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;background:#fff;border:3px solid #6b2a5b;box-shadow:0 2px 6px rgba(0,0,0,.35)}.rtbase.casa{border-color:#c0731c}.rtbase.base{border-color:#6b2a5b}.rtbasebox{margin-top:0;margin-bottom:6px}
 .rtend{background:#fbf7f1;border:1px solid var(--warm);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12.5px;display:flex;flex-direction:column;gap:6px}.rtendat{color:var(--muted)}.rtendbus{display:flex;gap:6px}.rtendbus input{flex:1;min-width:0;padding:7px 9px;border:1px solid var(--warm);border-radius:8px}.rtendl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}.rtendl .lnk{text-align:left}.rtendl .lnk.on{font-weight:700}.rtendsel{background:#f1faf4;border:1px solid #b7dfc3;border-radius:8px;padding:6px 8px}.rtendbt{display:flex;gap:8px}.rtnew{font-size:26px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 .rtfun{background:#fff;border:1px dashed var(--warm);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--muted)}.rtfun b{color:var(--ink)}
 .rtprep{flex:none;margin:8px 10px 6px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
@@ -847,7 +848,7 @@ async function ajApi(acao,extra){const r=await fetch(SB+'/functions/v1/rota-edit
 async function ajRotas(){AJ.busy='rotas';AJ.err='';render();try{const r=await ajApi('rotas');AJ.rotas=r.ok?r.rotas:[];if(!r.ok)AJ.err=r.erro;
   if(AJ.veic&&!AJ.route){const x=AJ.rotas.find(z=>normP(z.veiculo)===normP(AJ.veic));if(x){AJ.route=x.id;AJ.busy='';return ajCarregar()}AJ.err='Não achei a rota '+AJ.veic+' em '+dm(AJ.data)+' no SimpliRoute.'}}catch(e){if(e.message!=='sessao')AJ.err=e.message}AJ.busy='';render()}
 async function ajCarregar(){if(!AJ.route)return;AJ.busy='carregar';AJ.err='';AJ.sim=null;AJ.ok=false;render();
- try{const r=await ajApi('carregar',{equipe:RT.eq});if(!r.ok)throw new Error(r.erro);AJ.d=r;AJ.ord=r.rota.visitas.map(v=>({id:v.id,de:v.de,ate:v.ate,duracao:v.duracao}));
+ try{const r=await ajApi('carregar',{equipe:RT.eq});if(!r.ok)throw new Error(r.erro);AJ.d=r;r.dep=rtDepDe(AJ.route);AJ.ord=r.rota.visitas.map(v=>({id:v.id,de:v.de,ate:v.ate,duracao:v.duracao}));
   if(AJ.pre){const p=AJ.pre;AJ.pre=null;const v=r.rota.visitas.find(x=>!x.feita&&(normP(x.titulo)===normP(p.paciente)||normP(x.titulo).includes(normP(p.paciente))||normP(p.paciente).includes(normP(x.titulo))));
    if(v)ajUsarPedido(v.id,p);else toast('Paciente '+p.paciente+' não encontrado nesta rota.')}
   AJ.busy='';if(r.rota.status!=='finished'&&r.rota.visitas.some(v=>!v.feita))return ajSimular()}
@@ -1224,13 +1225,13 @@ async function rtCarregar(fresco){const dia=RT.data,tem=!!RT.plano;RT.busy=tem&&
  try{const r=await ajApi('plano',{data:dia,cache:!fresco});if(RT.data!==dia)return;if(!r.ok)throw new Error(r.erro||'Não consegui ler o plano no SimpliRoute.');
   const prim=!RT.plano;RT.plano=r;RT.at=r.cache?new Date(r.cache).getTime():Date.now();if(prim)RT.fit=true;
   if(RT.sel&&!r.rotas.some(x=>x.id===RT.sel)){RT.sel=null;AJ.route='';AJ.d=null}
-  rtLocs();
+  rtLocs();rtBasesCarrega();
   if(r.cache){RT.busy=false;render();return rtCarregar(true)}}
  catch(e){if(e.message!=='sessao')RT.err=e.message}if(RT.data===dia){RT.busy=false;render()}}
 function rtAbrir(id){const r=((RT.plano&&RT.plano.rotas)||[]).find(x=>x.id===id);if(!r)return;
  if(RT.sel&&RT.sel!==id&&ajMudou()&&!confirm('Há mudanças nesta rota que não foram enviadas ao SimpliRoute. Abrir outra mesmo assim?'))return;
- RT.sel=id;RT.fit=true;RT.edJ=null;RT.topo=true;AJ.data=RT.data;AJ.route=id;AJ.d=null;AJ.sols=AJ.pre?AJ.sols:[];AJ.nolst=[];RT.res=null;ajMexeu();render();ajCarregar().then(()=>rtAplicaProp(id))}
-function rtFechar(){RT.sel=null;RT.fit=true;RT.edJ=null;AJ.route='';AJ.d=null;AJ.sols=[];ajMexeu();render()}
+ RT.bs=null;RT.sel=id;RT.fit=true;RT.edJ=null;RT.topo=true;AJ.data=RT.data;AJ.route=id;AJ.d=null;AJ.sols=AJ.pre?AJ.sols:[];AJ.nolst=[];RT.res=null;ajMexeu();render();ajCarregar().then(()=>rtAplicaProp(id))}
+function rtFechar(){RT.bs=null;RT.sel=null;RT.fit=true;RT.edJ=null;AJ.route='';AJ.d=null;AJ.sols=[];ajMexeu();render()}
 let rtSimT=null;function rtSimLogo(){clearTimeout(rtSimT);rtSimT=setTimeout(()=>{if(AJ.d&&!AJ.busy)ajSimular()},700)}
 function rtRepetir(){const u=rtUlt(RT.sel);if(!u||!AJ.d){toast('Não há rota anterior com a maioria destes pacientes.');return}
  const ord=(u.ordem||[]).map(String);const P=ajPend();const ini=AJ.ord.length-P.length;
@@ -1289,7 +1290,7 @@ function rtDetalhe(){const r=((RT.plano&&RT.plano.rotas)||[]).find(x=>x.id===RT.
  const R=AJ.d.rota,sim=AJ.sim,mud=ajMudou(),fin=R.status==='finished',P=ajPend(),u=rtUlt(RT.sel),nj=P.filter(ajDifCad).length;
  h+=`<small>${R.status==='started'?'em andamento':R.status==='finished'?'finalizada':'não iniciada'} · saída ${esc(R.inicio)}${R.fim?' · volta '+esc(R.fim):''}${AJ.d.enviada?' · no Minha Rota':''}</small></div><button type="button" class="rtx" data-rt="fechar" aria-label="Fechar a rota">×</button></div>`;
  if(AJ.err)h+=`<p class="err" role="alert">${esc(AJ.err)}</p>`;
- h+=rtPreparo(u,nj,P,fin);
+ h+=rtBaseHtml(r);h+=rtPreparo(u,nj,P,fin);
  h+=rtVerif()+rtComp()+rtCards();
  h+=`<div class="rtfoot">${sim?`<div class="rtres2"><span>Volta <b>${esc(sim.atual?sim.atual.fim:'—')}</b> → <b>${esc(sim.fim)}</b></span><span>Atrasos <b class="${sim.atrasos?'ajbad':''}">${sim.atrasos||0}</b></span><span>Espera <b>${sim.espera_total||0} min</b></span></div>`:`<div class="rtres2"><span>${mud?`<b>${mud}</b> alterada(s) · `:''}${AJ.busy==='simular'?'calculando…':'sem pré-visualização'}</span></div>`}
   <div class="rtbt"><button class="btn ghost sm" type="button" data-aj="desfazer"${!mud||AJ.busy?' disabled':''} title="Volta ao plano do SimpliRoute">Manter plano original</button><button class="btn ghost sm" type="button" data-aj="simular"${AJ.busy||!P.length?' disabled':''}>${AJ.busy==='simular'?'Calculando…':'Pré-visualizar'}</button><button class="btn wine sm" type="button" data-aj="aplicar"${AJ.busy||!AJ.ok||!mud||fin?' disabled':''} title="${!AJ.ok?'Faça a pré-visualização primeiro':''}">${AJ.busy==='aplicar'?'Enviando…':'OK, enviar proposta'}</button></div></div>`;
@@ -1328,11 +1329,12 @@ async function rtDesenha(soMapa){const slot=document.getElementById('rtmapa-slot
  if(slot){if(!RT.el){RT.el=document.createElement('div');RT.el.id='rtmapa';RT.el.className='rtmapa'}slot.replaceWith(RT.el)}
  else if(!RT.el||!document.body.contains(RT.el))return;
  try{await carregaLeafletC()}catch(e){RT.el.textContent='Mapa indisponível agora.';return}
- if(!RT.map){RT.map=L.map(RT.el,{scrollWheelZoom:true});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(RT.map);RT.map.setView([-22.93,-43.3],10);RT.map.on('click',ev=>{if(RT.end&&RT.end.pick){RT.end.pick=false;RT.end.sel={lat:ev.latlng.lat,lng:ev.latlng.lng,txt:'Ponto marcado no mapa'};render()}})}
- RT.el.style.cursor=RT.end&&RT.end.pick?'crosshair':'';
+ if(!RT.map){RT.map=L.map(RT.el,{scrollWheelZoom:true});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(RT.map);RT.map.setView([-22.93,-43.3],10);RT.map.on('click',ev=>{if(RT.bs&&RT.bs.pick){RT.bs.pick=false;RT.bs.sel={lat:ev.latlng.lat,lng:ev.latlng.lng,txt:'Ponto marcado no mapa'};render();return}if(RT.end&&RT.end.pick){RT.end.pick=false;RT.end.sel={lat:ev.latlng.lat,lng:ev.latlng.lng,txt:'Ponto marcado no mapa'};render()}})}
+ RT.el.style.cursor=(RT.end&&RT.end.pick)||(RT.bs&&RT.bs.pick)?'crosshair':'';
  RT.map.invalidateSize(false);
  if(RT.lay)RT.lay.remove();RT.lay=L.layerGroup().addTo(RT.map);const pts=[];
  if(RT.end&&RT.end.sel)L.marker([RT.end.sel.lat,RT.end.sel.lng],{zIndexOffset:900,icon:L.divIcon({className:'',html:'<div class="rtnew">📍</div>',iconSize:[30,30],iconAnchor:[15,28]})}).addTo(RT.lay);
+ rtBasesMapa(pts);
  rtRotas().forEach(r=>{try{const cor=rtCor(r.id),on=!RT.sel||RT.sel===r.id,ehSel=RT.sel===r.id;if(!on&&RT.ocultar)return;
   let vis=r.visitas;if(ehSel&&AJ.d&&AJ.route===r.id)vis=AJ.ord.map(o=>ajV(o.id)).filter(Boolean);
   const ok=vis.filter(v=>v&&isFinite(v.lat)&&isFinite(v.lng)&&v.lat);
@@ -1663,8 +1665,11 @@ const RT_MIN_KM=60/25; /* 25 km/h na cidade */
 /* estimativa local de uma ordem: km, atrasos e esperas (a pré-visualização do SimpliRoute dá os números oficiais) */
 function rtEst(d,ord){const M=new Map(d.rota.visitas.map(v=>[String(v.id),v]));
  const P=ord.filter(o=>{const v=M.get(String(o.id));return v&&!v.feita});const p0=d.rota.visitas.find(v=>!v.feita);
- let t=ajMin(p0&&p0.eta);if(t==null)t=ajMin(d.rota.inicio);if(t==null)t=480;const t0=t;
- let km=0,atr=0,natr=0,esp=0,prev=null;const ch={};
+ let t=ajMin(p0&&p0.eta);if(t==null)t=ajMin(d.rota.inicio);if(t==null)t=480;
+ /* com ponto de partida (casa do médico / base): o carro sai de lá na hora da saída e a primeira visita deixa de ser "de graça" */
+ const dep=d.dep&&P.length&&!d.rota.visitas.some(v=>v.feita)?d.dep:null;let prev=null;
+ if(dep){const ts=ajMin(d.rota.inicio);if(ts!=null)t=ts;else{const v0=M.get(String(P[0].id));t=t-(v0&&+v0.lat?rtHav(dep.lat,dep.lng,+v0.lat,+v0.lng)*RT_MIN_KM:0)}prev={lat:dep.lat,lng:dep.lng}}
+ const t0=t;let km=0,atr=0,natr=0,esp=0;const ch={};
  P.forEach(o=>{const v=M.get(String(o.id));if(prev&&+prev.lat&&+prev.lng&&+v.lat&&+v.lng){const k=rtHav(+prev.lat,+prev.lng,+v.lat,+v.lng);km+=k;t+=k*RT_MIN_KM}
   let c=t;const de=ajMin(o.de),ate=ajMin(o.ate);if(de!=null&&c<de){esp+=de-c;c=de}if(ate!=null&&c>ate){atr+=c-ate;natr++}
   ch[o.id]=c;t=c+(+o.duracao||30);prev=v});
@@ -1708,6 +1713,58 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  if(d.rtendfecha){RT.end=null;render();return}},true);
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.id==='rtendq'&&RT.end)RT.end.q=t.value});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='rtendq'){e.preventDefault();rtEndBusca()}});
+/* ===== Roteador: pontos de partida (casa do médico / base da enfermagem) ===== */
+const BASE_ENF_Q='Av. Armando Lombardi, 205, Barra da Tijuca, Rio de Janeiro',BASE_ENF_TXT='Av. Armando Lombardi, 205 – Barra da Tijuca';
+RT.bases={enf:null,prof:{},ok:false,_p:0};RT.bs=null;
+const rtBp=r=>r&&r.profs&&r.profs[0]?normP(r.profs[0]):'';
+const rtBOk=b=>b&&isFinite(+b.lat)&&+b.lat&&isFinite(+b.lng)&&+b.lng;
+function rtDepDe(rid){const r=((RT.plano&&RT.plano.rotas)||[]).find(x=>x.id===rid);if(!r)return null;
+ const enf=r.equipe==='enfermagem',b=enf?RT.bases.enf:RT.bases.prof[rtBp(r)];
+ return rtBOk(b)?{lat:+b.lat,lng:+b.lng,txt:b.txt||'',tipo:enf?'base':'casa'}:null}
+async function rtBasesCarrega(){if(RT.bases.ok||RT.bases._p)return;RT.bases._p=1;
+ try{const r=await rpc('eq_bases',{p_token:S.token});if(r&&r.ok)(r.bases||[]).forEach(b=>{if(b.chave==='enf')RT.bases.enf=b;else if(String(b.chave).startsWith('prof:'))RT.bases.prof[String(b.chave).slice(5)]=b})}catch(e){}
+ if(!rtBOk(RT.bases.enf)){try{const c=JSON.parse(localStorage.getItem('lg-baseenf')||'null');if(rtBOk(c))RT.bases.enf=c}catch(e){}}
+ if(!rtBOk(RT.bases.enf)){try{const r=await endApi('buscar',{q:BASE_ENF_Q});const x=r.ok&&r.res&&r.res[0];if(x){RT.bases.enf={lat:x.lat,lng:x.lng,txt:BASE_ENF_TXT,auto:true};try{localStorage.setItem('lg-baseenf',JSON.stringify(RT.bases.enf))}catch(e){}}}catch(e){if(e.message==='sessao')return}}
+ RT.bases.ok=true;RT.bases._p=0;rtBasesAplica();render();if(RT.map)rtDesenha(true)}
+function rtBasesAplica(){if(AJ.d)AJ.d.dep=rtDepDe(AJ.route);RT.props={};RT.res=null}
+function rtBTit(r){return r.equipe==='enfermagem'?'Base da enfermagem':'Casa de '+rtNome(r)}
+function rtBasesMapa(pts){const rs=rtRotas();const ic=(e,t)=>L.divIcon({className:'',html:`<div class="rtbase ${t}">${e}</div>`,iconSize:[34,34],iconAnchor:[17,17]});
+ const vistos=new Set();
+ rs.forEach(r=>{const d=rtDepDe(r.id);if(!d)return;const ch=d.tipo==='base'?'enf':rtBp(r);if(vistos.has(ch))return;vistos.add(ch);
+  L.marker([d.lat,d.lng],{zIndexOffset:700,icon:ic(d.tipo==='base'?'🏢':'🏠',d.tipo)}).bindTooltip(`<b>${esc(rtBTit(r))}</b><br>${esc(d.txt||'')}<br><small>Ponto de partida das rotas ${d.tipo==='base'?'de enfermagem':'deste médico'}</small>`).addTo(RT.lay);
+  if(RT.sel===r.id){pts.push([d.lat,d.lng]);const v=(AJ.d&&AJ.route===r.id?AJ.ord.map(o=>ajV(o.id)):r.visitas).find(x=>x&&!x.feita&&isFinite(x.lat)&&+x.lat);if(v)L.polyline([[d.lat,d.lng],[+v.lat,+v.lng]],{color:rtCor(r.id),weight:2,opacity:.7,dashArray:'2 7'}).addTo(RT.lay)}});
+ if(RT.bs&&RT.bs.sel)L.marker([RT.bs.sel.lat,RT.bs.sel.lng],{zIndexOffset:900,icon:L.divIcon({className:'',html:'<div class="rtnew">📍</div>',iconSize:[30,30],iconAnchor:[15,28]})}).addTo(RT.lay)}
+function rtBaseHtml(r){if(!r)return '';const enf=r.equipe==='enfermagem',d=rtDepDe(r.id),B=RT.bs&&RT.bs.rid===r.id?RT.bs:null,ic=enf?'🏢':'🏠';
+ const iniciada=AJ.d&&AJ.d.rota.visitas.some(v=>v.feita);
+ let h=`<div class="rtend rtbasebox"><b>${ic} Ponto de partida</b><div class="rtendat">${d?`${esc(rtBTit(r))} · ${esc(d.txt||'endereço marcado no mapa')}${iniciada?'<br><small>Rota em andamento: a partida só vale para rotas ainda não iniciadas.</small>':''}`:`<span class="ajbad">${enf?'Base ainda não localizada.':'Casa do médico ainda não cadastrada.'}</span> A rota é calculada sem considerar o trajeto de saída.`}</div>`;
+ if(!B)return h+`<div class="rtendbt"><button type="button" class="btn ghost sm" data-rtbs="abre">${d?'Ajustar endereço':'Definir endereço'}</button></div></div>`;
+ const oc=!!B.busy;
+ h+=`<div class="rtendbus"><input type="search" id="rtbsq" placeholder="${enf?'Rua, número, bairro':'Endereço da casa do médico'}" value="${esc(B.q)}" maxlength="200"><button type="button" class="btn ghost sm" data-rtbs="busca"${oc?' disabled':''}>${B.busy==='buscar'?'Buscando…':'Buscar'}</button></div>
+  <button type="button" class="lnk" data-rtbs="pick">${B.pick?'Clique no mapa para marcar o ponto… (cancelar)':'📍 Marcar o ponto no mapa'}</button>
+  ${B.res&&B.res.length?`<ul class="rtendl">${B.res.map((x,i)=>`<li><button type="button" class="lnk${B.sel&&B.sel.lat===x.lat&&B.sel.lng===x.lng?' on':''}" data-rtbs="sel" data-i="${i}">${esc(x.txt)}${x.aprox?' <small>(só a rua, sem o número)</small>':''}</button></li>`).join('')}</ul>`:''}
+  ${B.sel?`<div class="rtendsel">Novo ponto: <b>${esc(B.sel.txt)}</b></div>`:''}${B.err?`<p class="err" role="alert">${esc(B.err)}</p>`:''}
+  <div class="rtendbt"><button type="button" class="btn wine sm" data-rtbs="salva"${!B.sel||oc?' disabled':''}>${B.busy==='salvar'?'Salvando…':'Salvar'}</button><button type="button" class="btn ghost sm" data-rtbs="fecha">Cancelar</button></div></div>`;return h}
+async function rtBsBusca(){const B=RT.bs;if(!B)return;const q=(B.q||'').trim();if(q.length<4){B.err='Digite o endereço com rua e número.';render();return}
+ B.busy='buscar';B.err='';render();
+ try{const r=await endApi('buscar',{q});if(!RT.bs)return;RT.bs.busy='';if(r.ok){RT.bs.res=r.res;if(!r.res.length)RT.bs.err='Não achei esse endereço. Tente só a rua e o bairro, ou marque o ponto no mapa.'}else RT.bs.err=r.erro}catch(e){if(RT.bs)RT.bs.busy='';if(RT.bs&&e.message!=='sessao')RT.bs.err=e.message}render()}
+async function rtBsSalva(){const B=RT.bs;if(!B||!B.sel||B.busy)return;const r=((RT.plano&&RT.plano.rotas)||[]).find(x=>x.id===B.rid);if(!r)return;
+ const enf=r.equipe==='enfermagem',chave=enf?'enf':'prof:'+rtBp(r),txt=B.sel.txt==='Ponto marcado no mapa'?(enf?BASE_ENF_TXT:'Ponto marcado no mapa'):B.sel.txt;
+ if(!enf&&!rtBp(r)){B.err='Esta rota não tem médico identificado.';render();return}
+ B.busy='salvar';B.err='';render();
+ const reg={chave,txt,lat:B.sel.lat,lng:B.sel.lng};let ok=true;
+ try{const x=await rpc('eq_base_salvar',{p_token:S.token,p_chave:chave,p_endereco:txt,p_lat:reg.lat,p_lng:reg.lng});if(x&&x.erro==='sessao'){sair('Sua sessão expirou. Entre de novo.');return}ok=!!(x&&x.ok)}catch(e){ok=false}
+ if(enf){RT.bases.enf=reg;try{localStorage.setItem('lg-baseenf',JSON.stringify(reg))}catch(e){}}else RT.bases.prof[rtBp(r)]=reg;
+ RT.bs=null;rtBasesAplica();RT.fit=true;toast(ok?'Ponto de partida salvo.':'Ponto usado só neste navegador: o banco ainda não tem a tabela de bases (rodar o SQL de bases).');render();if(AJ.d)ajSimular()}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-rtbs]');if(!b)return;e.stopPropagation();const a=b.dataset.rtbs;
+ if(a==='abre'){RT.bs={rid:RT.sel,q:'',res:null,sel:null,pick:false,err:'',busy:''};render();return}
+ if(!RT.bs)return;
+ if(a==='busca'){rtBsBusca();return}
+ if(a==='pick'){RT.bs.pick=!RT.bs.pick;render();return}
+ if(a==='sel'){const x=RT.bs.res[+b.dataset.i];if(x){RT.bs.sel={lat:x.lat,lng:x.lng,txt:x.txt};RT.fit=false;render();if(RT.map)RT.map.setView([x.lat,x.lng],Math.max(RT.map.getZoom(),16))}return}
+ if(a==='salva'){rtBsSalva();return}
+ if(a==='fecha'){RT.bs=null;render();return}},true);
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.id==='rtbsq'&&RT.bs)RT.bs.q=t.value});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='rtbsq'){e.preventDefault();rtBsBusca()}});
 /* motor: o critério principal é MENOR TEMPO e MENOR KM. Janela de horário pesa muito (atraso custa caro); área de risco e ordem do último atendimento são só um empurrãozinho: valem se custarem pouco em tempo de rota. A primeira visita pendente fica como ponto de partida. */
 function rtEngine(d,ord,opt){const V=new Map(d.rota.visitas.map(v=>[String(v.id),v]));
  const cad=id=>(d.cad&&d.cad[String(id)])||{};
@@ -1716,7 +1773,7 @@ function rtEngine(d,ord,opt){const V=new Map(d.rota.visitas.map(v=>[String(v.id)
  const all=ord.map(o=>({...o})),ini=all.findIndex(o=>{const v=V.get(String(o.id));return v&&!v.feita});
  const stats={jan:0,moveu:0,fixas:0,km0:0,km1:0,t0:0,t1:0,atr0:0,atr1:0},nolst=[];
  if(ini<0)return{ord:all,stats,nolst};
- const P=all.slice(ini),lock=opt.lock||new Set(),fixo=P.map((o,i)=>i===0||lock.has(String(o.id)));stats.fixas=P.filter(o=>lock.has(String(o.id))).length;
+ const P=all.slice(ini),lock=opt.lock||new Set(),fixo=P.map((o,i)=>(i===0&&!(d.dep&&!d.rota.visitas.some(v=>v.feita)))||lock.has(String(o.id)));stats.fixas=P.filter(o=>lock.has(String(o.id))).length;
  if(opt.reg.jan)P.forEach((o,i)=>{if(fixo[i])return;const w=jan1(o.id);if(w&&((w.de||'')!==(o.de||'')||(w.ate||'')!==(o.ate||''))){o.de=w.de||'';o.ate=w.ate||'';nolst.push(String(o.id));stats.jan++}});
  const hr=new Map();if(opt.reg.hist&&opt.ult)(opt.ult.ordem||[]).map(String).forEach((n,i)=>hr.set(n,i));
  const hk=o=>{const v=V.get(String(o.id));const k=v?hr.get(normP(v.titulo)):undefined;return k==null?-1:k};
@@ -1729,7 +1786,7 @@ function rtEngine(d,ord,opt){const V=new Map(d.rota.visitas.map(v=>[String(v.id)
   return c};
  const F0=P.filter((o,i)=>!fixo[i]);let F=F0.slice();const c0=custo(F0);let cb=c0;
  /* ponto de partida da busca: vizinho mais próximo, respeitando a janela mais cedo */
- const vizinho=()=>{const rest=F0.slice(),out=[];let atual=P[0];const pos=id=>{const v=V.get(String(id));return v&&+v.lat&&+v.lng?[+v.lat,+v.lng]:null};
+ const vizinho=()=>{const rest=F0.slice(),out=[];let atual=d.dep&&!d.rota.visitas.some(v=>v.feita)?{id:'dep'}:P[0];const pos=id=>{if(id==='dep')return[d.dep.lat,d.dep.lng];const v=V.get(String(id));return v&&+v.lat&&+v.lng?[+v.lat,+v.lng]:null};
   while(rest.length){const a=pos(atual.id);let bi=0,bd=Infinity;rest.forEach((o,i)=>{const b=pos(o.id);let dd=a&&b?rtHav(a[0],a[1],b[0],b[1]):0;const ate=ajMin(o.ate);if(ate!=null)dd-=Math.max(0,3-(ate-480)/180);if(rk.get(String(o.id)))dd-=0.3;if(dd<bd){bd=dd;bi=i}});atual=rest.splice(bi,1)[0];out.push(atual)}return out};
  const melhora=A=>{let c=custo(A),mel=true,voltas=0;
   while(mel&&voltas++<40){mel=false;
@@ -1781,7 +1838,7 @@ function rtPreparo(u,nj,P,fin){const risco=P.map(o=>({o,v:ajV(o.id)})).filter(x=
  const ck=(k,t,dis,tit)=>`<label class="rtrg${dis?' off':''}" title="${esc(tit||'')}"><input type="checkbox" data-rtreg="${k}"${RTR[k]&&!dis?' checked':''}${dis?' disabled':''}> ${t}</label>`;
  return `<div class="rtprep"><div class="rtph">Diagnóstico</div><div class="rtdgs">${dg}</div>
   <div class="rtph">Regras da proposta</div><div class="rtrgs">${ck('jan','📋 Respeitar janelas do cadastro <small>(aplica e evita atraso)</small>',fin)}${ck('risco','⚠ Antecipar áreas de risco <small>(só se custar pouco km/tempo)</small>',fin)}${ck('hist','🕘 Preferir a ordem do último atendimento <small>(desempate)</small>',!u,u?'':'Sem rota anterior parecida')}</div>
-  <p class="rtprio">A proposta busca o <b>menor tempo e o menor km</b>, partindo da 1ª visita pendente. Janela fora do horário pesa muito; área de risco e ordem do último atendimento só entram quando quase não aumentam o percurso. Visitas 📌 não mudam.</p>
+  <p class="rtprio">A proposta busca o <b>menor tempo e o menor km</b>, partindo da casa do médico (medicina) ou da base (enfermagem) quando cadastradas; sem ponto de partida, da 1ª visita pendente. Janela fora do horário pesa muito; área de risco e ordem do último atendimento só entram quando quase não aumentam o percurso. Visitas 📌 não mudam.</p>
   <div class="rtmt"><button class="btn wine sm" type="button" data-rtprop="1"${AJ.busy||fin||P.length<2&&!nj?' disabled':''}>${AJ.busy==='montar'?'Testando no SimpliRoute…':'Montar proposta'}</button>${lock.size?`<small>${lock.size} ${lock.size===1?'fixada':'fixadas'} 📌</small>`:'<small>Use 📌 para fixar uma visita: nenhuma regra mexe nela.</small>'}</div>
   ${r?`<div class="rtres3">${RT.res.nada?`Nenhuma proposta ficou melhor que o plano do SimpliRoute${RT.res.base?` (volta ${esc(RT.res.base.fim)})`:''}${RT.res.sim?`: a melhor testada voltaria às ${esc(RT.res.sim.fim)} com ${RT.res.sim.atrasos||0} fora da janela`:''}. Mantive o plano original.`:`Proposta montada: <b>${r.moveu||0}</b> ${r.moveu===1?'visita mudou':'visitas mudaram'} de lugar · distância <b>${(Math.round(r.km0*10)/10).toLocaleString('pt-BR')} → ${(Math.round(r.km1*10)/10).toLocaleString('pt-BR')} km</b> (estim.) · fora da janela <b>${r.atr0} → ${r.atr1}</b>${r.jan?` · ${r.jan} janela${r.jan===1?'':'s'} do cadastro aplicada${r.jan===1?'':'s'}`:''}${r.fixas?` · ${r.fixas} fixada${r.fixas===1?'':'s'}`:''}`}</div>`:pr&&!r?`<div class="rtres3">Proposta do lote pronta e aplicada abaixo.</div>`:''}</div>`}
 /* comparativo: plano do SimpliRoute × sua versão */
@@ -1807,7 +1864,7 @@ async function rtLote(){if(RT.lote||!RT.plano)return;const L=rtRotas().filter(r=
  if(RT.sel&&ajMudou()&&!confirm('Há mudanças nesta rota que não foram enviadas. Montar as propostas mesmo assim? (A rota aberta será fechada.)'))return;
  if(RT.sel)rtFechar();RT.lote={n:0,tot:L.length};render();
  for(const r of L){try{AJ.data=RT.data;const x=await ajApi('carregar',{route:r.id,equipe:RT.eq});if(!x.ok)throw new Error(x.erro||'carregar');
-   await znGarante(x.rota.visitas);const ord=x.rota.visitas.map(v=>({id:v.id,de:v.de,ate:v.ate,duracao:v.duracao}));
+   await znGarante(x.rota.visitas);x.dep=rtDepDe(r.id);const ord=x.rota.visitas.map(v=>({id:v.id,de:v.de,ate:v.ate,duracao:v.duracao}));
    const y=await rtBusca(x,ord,RT.locks[r.id]||new Set(),rtUlt(r.id),r.id,3);const ids=x.rota.visitas.map(v=>String(v.id)).join(',');
    if(y.erro)throw new Error(y.erro);
    if(y.nada)RT.props[r.id]={nada:true,at:Date.now(),ids};
