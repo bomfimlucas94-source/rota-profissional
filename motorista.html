@@ -178,7 +178,11 @@ function buscaLoc(){const L=S.loc;if(!L)return;paraLoc();L.buscando=true;render(
  if(TERC()){const tr=async()=>{if(S.etapa!=='loc'||S.loc!==L)return;if(!L.g||!L.g.prec||L.g.prec>50){const t=await gpsTraccar();if(t&&S.loc===L&&(!L.g||!L.g.prec||t.prec<L.g.prec)){L.g=t;L.buscando=false;if(S.etapa==='loc'&&document.activeElement?.id!=='locnota')render()}}};tr();L.tt=setInterval(tr,10000)}}
 function paraLoc(){const L=S.loc;if(L&&L.w!=null){navigator.geolocation.clearWatch(L.w);L.w=null}if(L&&L.t){clearTimeout(L.t);L.t=null}if(L&&L.tt){clearInterval(L.tt);L.tt=null}}
 function distM(a,b,c,d){const R=6371000,r=x=>x*Math.PI/180,dl=r(c-a),dg=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dg/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)))}
-async function pegaGps(){return (await gps1({enableHighAccuracy:true,timeout:8000,maximumAge:60000},9000))||(await gps1({enableHighAccuracy:false,timeout:5000,maximumAge:120000},6000))}
+/* GPS sem fazer o motorista esperar: usa a última posição (até 90 s) na hora e renova em segundo plano; só espera se não houver nenhuma */
+let GPSC=null;
+function gpsRenova(){return gps1({enableHighAccuracy:true,timeout:6000,maximumAge:30000},6500).then(g=>g||gps1({enableHighAccuracy:false,timeout:4000,maximumAge:120000},4500)).then(g=>{if(g)GPSC={g,t:Date.now()};return g})}
+async function pegaGps(){if(GPSC&&Date.now()-GPSC.t<90000){if(Date.now()-GPSC.t>20000)gpsRenova();return GPSC.g}return gpsRenova()}
+if(navigator.geolocation)setTimeout(()=>{if(S.token)gpsRenova()},800);
 /* terceirizado: posição precisa do Traccar (até 2 min) quando o GPS do navegador vem impreciso (ex.: Chrome com "localização aproximada") */
 async function gpsTraccar(){if(!TERC()||!S.token)return null;try{const r=await rpc('mot_gps_recente',{p_token:S.token});return r&&r.ok&&r.gps?{lat:+r.gps.lat,lng:+r.gps.lng,prec:+r.gps.prec||5,fonte:'traccar'}:null}catch(e){return null}}
 async function gpsBom(){let g=await pegaGps();if((!g||!g.prec||g.prec>150)&&TERC()){const t=await gpsTraccar();if(t)g=t}return g}
@@ -461,24 +465,26 @@ function render(){
   h+=`<button class="btn line" type="button" data-a="gps">Atualizar localização</button>${hojeHtml()}${pushCard()}${amanhaHtml()}</main>`;
   app.innerHTML=h+nav();const b=$('#busca');if(b)b.oninput=()=>{S.busca=b.value;const p=b.selectionStart;render();const n=$('#busca');n.focus();n.setSelectionRange(p,p)};return}
  if(S.etapa==='inspecao'){
-  const L=S.lista||[];const sec=L[S.sec];const tot=L.reduce((a,s)=>a+s.itens.length,0),feitos=Object.keys(S.resp).length;
+  const L=S.lista||[];
   h=topo('Carro '+(S.turno?S.turno.placa:'')+' · inspeção obrigatória');h+='<main>';
   if(S.turno&&S.turno.verif&&S.turno.verif.longe)h+=`<div class="msg pend">O Geotab mostra este carro longe de você (${esc(km(S.turno.verif.distancia_m))}). Se não for o carro certo, avise a logística.</div>`;
-  if(!sec){h+='<p class="carregando">Carregando a lista de inspeção…</p></main>';app.innerHTML=h;return}
-  h+=`<div><p class="meta">Seção ${S.sec+1} de ${L.length} · ${feitos} de ${tot} itens respondidos</p><h2 class="sec">${esc(sec.nome.replace(/^\d+\.\s*/,''))}</h2></div>`;
+  if(!L.length){h+='<p class="carregando">Carregando a lista de inspeção…</p></main>';app.innerHTML=h;return}
+  /* tudo começa como OK: o motorista só marca o que estiver com problema */
+  L.forEach(sc=>sc.itens.forEach(it=>{if(!S.resp[it.id])S.resp[it.id]={ok:true}}));
+  const np=Object.values(S.resp).filter(r=>r.ok===false).length;
+  h+=`<div class="card"><h2>Inspeção do carro</h2><p class="meta">Todos os itens já estão como OK. Confira o carro e toque em <b>Problema</b> só no que estiver com defeito.${np?' · <b>'+np+(np>1?' problemas marcados':' problema marcado')+'</b>':''}</p></div>`;
   if(S.err)h+=`<p class="err" role="alert">${esc(S.err)}</p>`;
-  sec.itens.forEach(it=>{const r=S.resp[it.id];const pr=r&&r.ok===false;
-   h+=`<div class="item${pr?' prob':''}"><div class="l"><span class="n">${esc(it.nome)}${it.critico?'<small>Item crítico</small>':''}</span>
-    <button type="button" class="sel${r&&r.ok?' okon':''}" data-a="ok" data-id="${esc(it.id)}" aria-pressed="${r&&r.ok?'true':'false'}" aria-label="${esc(it.nome)}: OK">OK</button>
-    <button type="button" class="sel${pr?' probon':''}" data-a="prob" data-id="${esc(it.id)}" aria-pressed="${pr?'true':'false'}" aria-label="${esc(it.nome)}: com problema">Problema</button></div>
-    ${pr?`<label class="obs">O que está acontecendo?<textarea data-obs="${esc(it.id)}" maxlength="500" placeholder="Descreva o problema">${esc(r.obs||'')}</textarea></label>${fotoCampo('i:'+it.id,r.foto)}`:''}</div>`});
+  L.forEach(sec=>{h+=`<div><h2 class="sec">${esc(sec.nome.replace(/^\d+\.\s*/,''))}</h2></div>`;
+   sec.itens.forEach(it=>{const r=S.resp[it.id];const pr=r.ok===false;
+    h+=`<div class="item${pr?' prob':''}"><div class="l"><span class="n">${esc(it.nome)}${it.critico?'<small>Item crítico</small>':''}</span>
+     <button type="button" class="sel${pr?' probon':' okon'}" data-a="tgl" data-id="${esc(it.id)}" aria-pressed="${pr?'true':'false'}" aria-label="${esc(it.nome)}: ${pr?'com problema (toque para voltar a OK)':'OK (toque para marcar problema)'}">${pr?'Problema':'OK'}</button></div>
+     ${pr?`<label class="obs">O que está acontecendo?<textarea data-obs="${esc(it.id)}" maxlength="500" placeholder="Descreva o problema">${esc(r.obs||'')}</textarea></label>${fotoCampo('i:'+it.id,r.foto)}`:''}</div>`})});
   h+='</main>';
-  const ok=secCompleta(S.sec),ult=S.sec===L.length-1,falta=sec.itens.filter(it=>!S.resp[it.id]).length;
-  h+=`<div class="foot">${!ok?`<p class="meta" style="text-align:center">${falta?'Faltam '+falta+' itens nesta seção':'Descreva os problemas marcados'}</p>`:''}
-   <div style="display:grid;grid-template-columns:${S.sec?'1fr 2fr':'1fr'};gap:8px">${S.sec?'<button class="btn line" type="button" data-a="voltar">Voltar</button>':''}
-   <button class="btn sun" type="button" data-a="${ult?'enviar':'proxima'}"${!ok||S.busy?' disabled':''}>${S.busy?'Enviando…':ult?'Enviar inspeção':'Próxima seção'}</button></div></div>`;
+  const falta=L.reduce((a,sc,i)=>a+sc.itens.filter(it=>{const r=S.resp[it.id];return r.ok===false&&!String(r.obs||'').trim()}).length,0);
+  h+=`<div class="foot">${falta?`<p class="meta" style="text-align:center">Descreva ${falta===1?'o problema marcado':'os '+falta+' problemas marcados'}</p>`:''}
+   <button class="btn sun" type="button" data-a="enviar"${falta||S.busy?' disabled':''}>${S.busy?'Enviando…':'Enviar inspeção'}</button></div>`;
   app.innerHTML=h;
-  document.querySelectorAll('[data-obs]').forEach(t=>t.oninput=()=>{S.resp[t.dataset.obs].obs=t.value;const b=document.querySelector('.foot .btn.sun');if(b)b.disabled=!secCompleta(S.sec)||S.busy});return}
+  document.querySelectorAll('[data-obs]').forEach(t=>t.oninput=()=>{S.resp[t.dataset.obs].obs=t.value;const b=document.querySelector('.foot .btn.sun');if(b)b.disabled=!L.every((x,i)=>secCompleta(i))||S.busy});return}
  if(S.etapa==='pronto'){const t=S.turno||{};const def=t.defeitos||[];
   h=topo(PT('Plantão iniciado às ')+hm(t.entrou_em));h+='<main>'+pushCard();
   if(t.critico&&!t.liberado_em)h+=`<div class="msg pend" role="status"><b>Item crítico registrado.</b> A Logística já vê o problema no relatório de manutenção e vai programar o conserto. Se o carro não estiver seguro para rodar, ligue para a Logística antes de sair.</div>`;
@@ -635,6 +641,7 @@ document.addEventListener('click',async e=>{
   if(r&&Object.keys(ex).length){let f=null;for(let k=0;k<2&&!(f&&f.ok);k++){try{f=await api('salvar',{visita:S.vis.id,extras:ex},'checkout-form')}catch(e){f={ok:false,erro:e.message}}}
    if(!f||!f.ok)toast('A visita foi finalizada, mas o formulário não foi salvo no SimpliRoute. Avise a logística.')}
   if(r){toast(c.status==='completed'?'Visita finalizada.':'Visita registrada como não realizada.');if(r.foto===false)toast('Nem todas as páginas do protocolo foram enviadas. Avise a logística.');S.etapa='pronto';S.vis=null;S.co=null;render();scrollTo(0,0)}return}
+ if(a==='tgl'){const r=S.resp[b.dataset.id];if(r&&r.ok===false){S.resp[b.dataset.id]={ok:true}}else{S.resp[b.dataset.id]={ok:false,obs:''}}S.err='';const y=scrollY;render();scrollTo(0,y);if(S.resp[b.dataset.id].ok===false){const t=document.querySelector(`[data-obs="${CSS.escape(b.dataset.id)}"]`);if(t)t.focus({preventScroll:false})}return}
  if(a==='ok'){S.resp[b.dataset.id]={ok:true};S.err='';render();return}
  if(a==='prob'){S.resp[b.dataset.id]={ok:false,obs:(S.resp[b.dataset.id]&&S.resp[b.dataset.id].obs)||''};render();const t=document.querySelector(`[data-obs="${CSS.escape(b.dataset.id)}"]`);if(t)t.focus();return}
  if(a==='proxima'){if(!secCompleta(S.sec))return;S.sec++;render();scrollTo(0,0);return}
