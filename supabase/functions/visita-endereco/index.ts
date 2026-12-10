@@ -69,6 +69,22 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, res: res.slice(0, 6), dbg: dbg.join(" ") });
     }
 
+    // acao "origens": só leitura. Devolve nomes e pontos de partida (centros de distribuição) de veículos, motoristas e rotas do SimpliRoute.
+    if (acao === "origens") {
+      const tk0 = await rpc("sr_token_servico", {}, SRV);
+      if (!tk0) return out({ ok: false, erro: "Não consegui acessar o SimpliRoute." });
+      const H0 = { Authorization: "Token " + tk0, "Content-Type": "application/json" };
+      const dia = String(body.data || new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }));
+      const pega = async (c: string) => { try { const r = await fetch(SR + c, { headers: H0 }); if (!r.ok) return { erro: r.status }; const j = await r.json(); return Array.isArray(j) ? j : (j?.results || j); } catch (e) { return { erro: String(e) }; } };
+      const enxuga = (o: any) => { const x: any = {}; for (const k of Object.keys(o || {})) if (/name|^id$|_id$|location|address|lat|lng|lon|depot|origin|start|warehouse|center|skill/i.test(k)) x[k] = o[k]; return x; };
+      const lista = (v: any) => Array.isArray(v) ? v.slice(0, 80).map(enxuga) : v;
+      const [veic, veicPlano, mot, rotas, depos, whs] = await Promise.all([
+        pega("/v1/routes/vehicles/"), pega(`/v1/plans/${dia}/vehicles/`), pega("/v1/accounts/drivers/"), pega(`/v1/routes/routes/?planned_date=${dia}`),
+        pega("/v1/routes/depots/"), pega("/v1/routes/warehouses/"),
+      ]);
+      return out({ ok: true, veiculos: lista(veic), veiculos_plano: lista(veicPlano), motoristas: lista(mot), rotas: lista(rotas), depots: lista(depos), warehouses: lista(whs) });
+    }
+
     const id = Number(body.visita);
     if (!Number.isInteger(id) || id <= 0) return out({ ok: false, erro: "Pedido inválido." });
     const tk = await rpc("sr_token_servico", {}, SRV);
