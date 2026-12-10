@@ -611,7 +611,7 @@ async function desenhaFrota(){const slot=document.getElementById('fmapa-slot');i
  if(F.lay)F.lay.remove();F.lay=L.layerGroup().addTo(F.map);const pts=[];
  if(F.outros)(F.d.outros||[]).forEach(c=>{L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:`<div class="fout2" style="transform:rotate(${fDir(c)}deg)">${c.device?fCarSolar(c,11,18):fCarSvg(c.dirigindo?'#c9a35c':'#9a8f94',12,20)}</div>`,iconSize:[20,20],iconAnchor:[10,10]})}).bindTooltip(esc(c.placa)+' · '+esc(fMod(c))+(c.motorista?'<br>'+esc(c.motorista):'')+'<br>'+(c.dirigindo?c.velocidade+' km/h':'parado')+' · '+fIdade(c.posicao_em)).addTo(F.lay)});
  rtBasesCarrega();if(RT.bases.ok){const ic=(e,t)=>L.divIcon({className:'',html:`<div class="rtbase ${t}">${e}</div>`,iconSize:[34,34],iconAnchor:[17,17]}),vi=new Set();
-  fRotas().forEach(r=>{if((r.equipe||'medica')==='enfermagem'){const b=RT.bases.enf;if(rtBOk(b)&&!vi.has('enf')){vi.add('enf');L.marker([+b.lat,+b.lng],{zIndexOffset:300,icon:ic('🏢','base')}).bindTooltip('<b>Base da enfermagem</b><br>'+esc(b.txt||'')).addTo(F.lay)}return}
+  fRotas().forEach(r=>{if(r.route_id!==F.sel)return;if((r.equipe||'medica')==='enfermagem'){const b=RT.bases.enf;if(rtBOk(b)&&!vi.has('enf')){vi.add('enf');L.marker([+b.lat,+b.lng],{zIndexOffset:300,icon:ic('🏢','base')}).bindTooltip('<b>Base da enfermagem</b><br>'+esc(b.txt||'')).addTo(F.lay)}return}
    (r.medicos||[]).forEach(m=>{const k=normP(m),b=RT.bases.prof[k];if(!rtBOk(b)||vi.has(k))return;vi.add(k);L.marker([+b.lat,+b.lng],{zIndexOffset:300,icon:ic('🏠','casa')}).bindTooltip('<b>Casa de '+esc(m)+'</b><br>'+esc(b.txt||'')).addTo(F.lay)})})}
  fRotas().forEach(r=>{const c=r.carro;if(!c||c.lat==null)return;const st=fSit(r);
   const tip=`<b>${esc(r.veiculo)}</b> · ${esc(c.placa)}<br>${esc(r.medicos.join(', '))}<br>Mot. ${esc(r.motorista)}<br>${st[0]} · ${r.feitas}/${r.total} visitas<br>${c.comunicando===false?'sem sinal':c.dirigindo?c.velocidade+' km/h':'parado'} · ${fIdade(c.posicao_em)}`;
@@ -1676,6 +1676,8 @@ function rtEst(d,ord){const M=new Map(d.rota.visitas.map(v=>[String(v.id),v]));
  P.forEach(o=>{const v=M.get(String(o.id));if(prev&&+prev.lat&&+prev.lng&&+v.lat&&+v.lng){const k=rtHav(+prev.lat,+prev.lng,+v.lat,+v.lng);km+=k;t+=k*RT_MIN_KM}
   let c=t;const de=ajMin(o.de),ate=ajMin(o.ate);if(de!=null&&c<de){esp+=de-c;c=de}if(ate!=null&&c>ate){atr+=c-ate;natr++}
   ch[o.id]=c;t=c+(+o.duracao||30);prev=v});
+ /* com ponto de partida, a rota volta para o mesmo ponto: soma o trecho final (último atendimento → casa/base) */
+ if(dep&&prev){const k=rtHav(prev.lat,prev.lng,dep.lat,dep.lng);km+=k;t+=k*RT_MIN_KM}
  return{km,atr,natr,esp,fim:t,t0,ch}}
 /* ===== Roteador: ajustar o endereço / pin de uma visita no SimpliRoute ===== */
 RT.end=null;
@@ -1752,9 +1754,12 @@ function rtBasesAplica(){if(AJ.d)AJ.d.dep=rtDepDe(AJ.route);RT.props={};RT.res=n
 function rtBTit(r){return r.equipe==='enfermagem'?'Base da enfermagem':'Casa de '+rtNome(r)}
 function rtBasesMapa(pts){const rs=rtRotas();const ic=(e,t)=>L.divIcon({className:'',html:`<div class="rtbase ${t}">${e}</div>`,iconSize:[34,34],iconAnchor:[17,17]});
  const vistos=new Set();
- rs.forEach(r=>{const d=rtDepDe(r.id);if(!d)return;const ch=d.tipo==='base'?'enf':rtBp(r);if(vistos.has(ch))return;vistos.add(ch);
-  L.marker([d.lat,d.lng],{zIndexOffset:700,icon:ic(d.tipo==='base'?'🏢':'🏠',d.tipo)}).bindTooltip(`<b>${esc(rtBTit(r))}</b><br>${esc(d.txt||'')}<br><small>Ponto de partida das rotas ${d.tipo==='base'?'de enfermagem':'deste médico'}</small>`).addTo(RT.lay);
-  if(RT.sel===r.id){pts.push([d.lat,d.lng]);const v=(AJ.d&&AJ.route===r.id?AJ.ord.map(o=>ajV(o.id)):r.visitas).find(x=>x&&!x.feita&&isFinite(x.lat)&&+x.lat);if(v)L.polyline([[d.lat,d.lng],[+v.lat,+v.lng]],{color:rtCor(r.id),weight:2,opacity:.7,dashArray:'2 7'}).addTo(RT.lay)}});
+ rs.forEach(r=>{if(RT.sel!==r.id)return;const d=rtDepDe(r.id);if(!d)return;const ch=d.tipo==='base'?'enf':rtBp(r);if(vistos.has(ch))return;vistos.add(ch);
+  L.marker([d.lat,d.lng],{zIndexOffset:700,icon:ic(d.tipo==='base'?'🏢':'🏠',d.tipo)}).bindTooltip(`<b>${esc(rtBTit(r))}</b><br>${esc(d.txt||'')}<br><small>Ponto de saída e de volta desta rota</small>`).addTo(RT.lay);
+  if(RT.sel===r.id){pts.push([d.lat,d.lng]);const VL=(AJ.d&&AJ.route===r.id?AJ.ord.map(o=>ajV(o.id)):r.visitas).filter(x=>x&&isFinite(x.lat)&&+x.lat),pend=VL.filter(x=>!x.feita);
+   if(pend.length&&!VL.some(x=>x.feita)){const cor=rtCor(r.id),a=pend[0],z=pend[pend.length-1];
+    L.polyline([[d.lat,d.lng],[+a.lat,+a.lng]],{color:cor,weight:2.5,opacity:.8,dashArray:'2 7'}).bindTooltip('Saída').addTo(RT.lay);
+    L.polyline([[+z.lat,+z.lng],[d.lat,d.lng]],{color:cor,weight:2.5,opacity:.8,dashArray:'2 7'}).bindTooltip('Volta ao ponto de partida').addTo(RT.lay)}}});
  if(RT.bs&&RT.bs.sel)L.marker([RT.bs.sel.lat,RT.bs.sel.lng],{zIndexOffset:900,icon:L.divIcon({className:'',html:'<div class="rtnew">📍</div>',iconSize:[30,30],iconAnchor:[15,28]})}).addTo(RT.lay)}
 function rtBaseHtml(r){if(!r)return '';const enf=r.equipe==='enfermagem',d=rtDepDe(r.id),B=RT.bs&&RT.bs.rid===r.id?RT.bs:null,ic=enf?'🏢':'🏠';
  const iniciada=AJ.d&&AJ.d.rota.visitas.some(v=>v.feita);
@@ -1860,7 +1865,7 @@ function rtPreparo(u,nj,P,fin){const risco=P.map(o=>({o,v:ajV(o.id)})).filter(x=
  const ck=(k,t,dis,tit)=>`<label class="rtrg${dis?' off':''}" title="${esc(tit||'')}"><input type="checkbox" data-rtreg="${k}"${RTR[k]&&!dis?' checked':''}${dis?' disabled':''}> ${t}</label>`;
  return `<div class="rtprep"><div class="rtph">Diagnóstico</div><div class="rtdgs">${dg}</div>
   <div class="rtph">Regras da proposta</div><div class="rtrgs">${ck('jan','📋 Respeitar janelas do cadastro <small>(aplica e evita atraso)</small>',fin)}${ck('risco','⚠ Antecipar áreas de risco <small>(só se custar pouco km/tempo)</small>',fin)}${ck('hist','🕘 Preferir a ordem do último atendimento <small>(desempate)</small>',!u,u?'':'Sem rota anterior parecida')}</div>
-  <p class="rtprio">A proposta busca o <b>menor tempo e o menor km</b>, partindo da casa do médico (medicina) ou da base (enfermagem) quando cadastradas; sem ponto de partida, da 1ª visita pendente. Janela fora do horário pesa muito; área de risco e ordem do último atendimento só entram quando quase não aumentam o percurso. Visitas 📌 não mudam.</p>
+  <p class="rtprio">A proposta busca o <b>menor tempo e o menor km</b>, saindo e voltando ao mesmo ponto (casa do médico ou base da enfermagem) quando cadastrado; sem ponto, parte da 1ª visita pendente. Janela fora do horário pesa muito; área de risco e ordem do último atendimento só entram quando quase não aumentam o percurso. Visitas 📌 não mudam.</p>
   <div class="rtmt"><button class="btn wine sm" type="button" data-rtprop="1"${AJ.busy||fin||P.length<2&&!nj?' disabled':''}>${AJ.busy==='montar'?'Testando no SimpliRoute…':'Montar proposta'}</button>${lock.size?`<small>${lock.size} ${lock.size===1?'fixada':'fixadas'} 📌</small>`:'<small>Use 📌 para fixar uma visita: nenhuma regra mexe nela.</small>'}</div>
   ${r?`<div class="rtres3">${RT.res.nada?`Nenhuma proposta ficou melhor que o plano do SimpliRoute${RT.res.base?` (volta ${esc(RT.res.base.fim)})`:''}${RT.res.sim?`: a melhor testada voltaria às ${esc(RT.res.sim.fim)} com ${RT.res.sim.atrasos||0} fora da janela`:''}. Mantive o plano original.`:`Proposta montada: <b>${r.moveu||0}</b> ${r.moveu===1?'visita mudou':'visitas mudaram'} de lugar · distância <b>${(Math.round(r.km0*10)/10).toLocaleString('pt-BR')} → ${(Math.round(r.km1*10)/10).toLocaleString('pt-BR')} km</b> (estim.) · fora da janela <b>${r.atr0} → ${r.atr1}</b>${r.jan?` · ${r.jan} janela${r.jan===1?'':'s'} do cadastro aplicada${r.jan===1?'':'s'}`:''}${r.fixas?` · ${r.fixas} fixada${r.fixas===1?'':'s'}`:''}`}</div>`:pr&&!r?`<div class="rtres3">Proposta do lote pronta e aplicada abaixo.</div>`:''}</div>`}
 /* comparativo: plano do SimpliRoute × sua versão */
