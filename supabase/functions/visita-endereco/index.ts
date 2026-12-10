@@ -69,6 +69,45 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, res: res.slice(0, 6), dbg: dbg.join(" ") });
     }
 
+    // acao "duracoes": lê os últimos N dias de visitas no SimpliRoute, calcula a mediana (baixa - chegada) por paciente e grava em app_rota.duracoes.
+    if (acao === "duracoes") {
+      const tk1 = await rpc("sr_token_servico", {}, SRV);
+      if (!tk1) return out({ ok: false, erro: "Não consegui acessar o SimpliRoute." });
+      const H1 = { Authorization: "Token " + tk1, "Content-Type": "application/json" };
+      const dias = Math.max(7, Math.min(90, Number(body.dias) || 45));
+      const lista: string[] = [];
+      for (let i = 1; i <= dias; i++) lista.push(new Date(Date.now() - i * 86400000 - 3 * 3600000).toISOString().slice(0, 10));
+      const porTit = new Map<string, number[]>();
+      let lidas = 0, usadas = 0;
+      const dia = async (d: string) => {
+        let next: string | null = `/v1/routes/visits/paginated/?planned_date=${d}&page_size=500`;
+        for (let i = 0; next && i < 6; i++) {
+          const r = await fetch(SR + next, { headers: H1 });
+          if (!r.ok) return;
+          const p: any = await r.json();
+          for (const v of p.results || []) {
+            lidas++;
+            if (!v.checkin_time || !v.checkout_time) continue;
+            const m = (new Date(v.checkout_time).getTime() - new Date(v.checkin_time).getTime()) / 60000;
+            if (!(m >= 3 && m <= 180)) continue;
+            const t = String(v.title || "").trim();
+            if (!t) continue;
+            usadas++;
+            const a = porTit.get(t) || []; a.push(m); porTit.set(t, a);
+          }
+          next = p.next ? (() => { const u = new URL(p.next); return u.pathname + u.search; })() : null;
+        }
+      };
+      for (let i = 0; i < lista.length; i += 6) await Promise.all(lista.slice(i, i + 6).map((d) => dia(d).catch(() => {})));
+      const itens = [...porTit.entries()].filter(([, a]) => a.length >= 2).map(([t, a]) => {
+        a.sort((x, y) => x - y);
+        const med = a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2;
+        return { titulo: t, med: Math.round(med * 10) / 10, n: a.length };
+      });
+      const g = await rpc("eq_duracoes_gravar", { p_token: token, p_itens: itens }, ANON);
+      return out({ ok: true, dias, lidas, usadas, pacientes: itens.length, gravado: g });
+    }
+
     // acao "origens": só leitura. Devolve nomes e pontos de partida (centros de distribuição) de veículos, motoristas e rotas do SimpliRoute.
     if (acao === "origens") {
       const tk0 = await rpc("sr_token_servico", {}, SRV);
