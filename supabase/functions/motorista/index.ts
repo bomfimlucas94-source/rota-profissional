@@ -99,7 +99,6 @@ async function anexaFotoGeotab(b64: string, nome: string, deviceId: string, driv
 async function diagFotoGeotab(deviceId: string, driverId: string) {
   const png = Uint8Array.from(atob("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=="), (c) => c.charCodeAt(0));
   const out: any[] = [];
-  await gt("Get", { typeName: "Device", search: { id: deviceId }, resultsLimit: 1 });
   const agora = iso();
   const id = await gt("Add", { typeName: "MediaFile", entity: { name: "diagnostico.jpg", device: { id: deviceId }, driver: { id: driverId }, mediaType: "Image", fromDate: agora, toDate: agora } });
   out.push({ passo: "add_mediafile", id });
@@ -386,7 +385,7 @@ Deno.serve(async (req: Request) => {
     if (terc && turno && !me.leitura && b.lat != null && b.lng != null && isFinite(+b.lat) && isFinite(+b.lng))
       await rpc("srv_gps_ponto", { p_codigo: null, p_mot: me.id, p_lat: +b.lat, p_lng: +b.lng, p_em: null, p_vel: null, p_prec: b.prec != null ? +b.prec : null, p_bat: null, p_fonte: "app" });
     if (acao === "posicao") return out({ ok: true });
-    if (acao === "diag_foto") { try { const dv = (await gt("Get", { typeName: "Device", search: { name: "TYD9B83" }, resultsLimit: 1 }))?.[0]; return out({ ok: true, r: await diagFotoGeotab(dv.id, me.geotab_id) }); } catch (e) { return out({ ok: false, erro: (e as Error).message }); } }
+    if (acao === "diag_foto") { try { const did = /^b[0-9A-Za-z]{1,8}$/.test(String(b.device || "")) ? String(b.device) : (turno?.device_id || ""); if (!did) return out({ ok: false, erro: "Informe o id do carro (device)." }); return out({ ok: true, r: await diagFotoGeotab(did, me.geotab_id) }); } catch (e) { return out({ ok: false, erro: (e as Error).message }); } }
 
     if (terc && acao === "entrar") {
       if (turno) return out({ ok: true, turno });
