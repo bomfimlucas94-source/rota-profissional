@@ -93,6 +93,10 @@ async function observacoes() {
   OBS = { t: Date.now(), l: sr_.length ? sr_ : pad };
   return OBS.l;
 }
+// atualiza a visita na lista já carregada, sem buscar tudo de novo no SimpliRoute (poupa vários segundos por toque)
+function patchVisita(rotas: any[], vid: unknown, p: Record<string, unknown>) {
+  return rotas.map((r: any) => ({ ...r, visitas: r.visitas.map((x: any) => (String(x.id) === String(vid) ? { ...x, ...p } : x)) }));
+}
 async function rotasDoMotorista(srId: number, dia: string) {
   const rs = arr(await sr("GET", `/v1/routes/routes/?planned_date=${dia}`)).filter((r: any) => +r.driver === +srId);
   if (!rs.length) return [];
@@ -500,7 +504,7 @@ Deno.serve(async (req: Request) => {
           await sr("POST", `/v1/mobile/visit/${v.id}/checkin/`, { checkin_time: ci.checkin_time }, "integracao");
         }
         await log(me.id, "sr_checkin", true, { visita: v.id });
-        return out({ ok: true, rotas: await rotasDoMotorista(me.sr_id, dia) });
+        return out({ ok: true, rotas: patchVisita(rotas, v.id, { checkin: ci.checkin_time }) });
       }
       // reenvio da foto de uma visita que já teve check-out (quando o envio falhou antes)
       if (acao === "foto_reenviar") {
@@ -529,14 +533,17 @@ Deno.serve(async (req: Request) => {
       // foto: depois do check-out, como arquivo anexado à visita (sem link no comentário)
       let fotoOk: boolean | null = null, guardada = false, enviadas = 0;
       if (temFoto) {
-        for (let i = 0; i < fotos.length; i++) {
-          if (await enviaFotoSR(+v.id, fotos[i], `minharota-${v.id}-p${i + 1}.jpg`, me.id)) enviadas++;
-          else if (await guardaProtocolo(fotos[i], +v.id, dia)) guardada = true;
-        }
+        // páginas enviadas em paralelo (a ordem de chegada não importa)
+        const res = await Promise.all(fotos.map(async (f, i) => {
+          if (await enviaFotoSR(+v.id, f, `minharota-${v.id}-p${i + 1}.jpg`, me.id)) return true;
+          if (await guardaProtocolo(f, +v.id, dia)) guardada = true;
+          return false;
+        }));
+        enviadas = res.filter(Boolean).length;
         fotoOk = enviadas === fotos.length;
       }
       await log(me.id, "sr_checkout", true, { visita: v.id, tipo: v.tipo || "", status, paginas: fotos.length, enviadas, guardada });
-      return out({ ok: true, foto: fotoOk, paginas: fotos.length, enviadas, foto_guardada: guardada, rotas: await rotasDoMotorista(me.sr_id, dia) });
+      return out({ ok: true, foto: fotoOk, paginas: fotos.length, enviadas, foto_guardada: guardada, rotas: patchVisita(rotas, v.id, { status, checkin: v.checkin || corpo.checkout_time, checkout: corpo.checkout_time }) });
     }
 
     return out({ ok: false, erro: "Ação desconhecida." });
