@@ -69,7 +69,7 @@ dialog .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .carregando{color:var(--muted);font-size:14px;text-align:center;padding:24px 0}
 .fotobtn{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--wine);background:#fff;border:1px dashed var(--warm);border-radius:10px;min-height:44px;padding:0 12px;cursor:pointer}
 .fotobtn input{position:absolute;opacity:0;width:1px;height:1px}
-.thumb{display:flex;align-items:center;gap:10px}.thumb img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.thumbs{display:flex;flex-direction:column;gap:8px}.thumb{display:flex;align-items:center;gap:10px}.thumb img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
 .thumb button{background:none;border:0;color:var(--bad);font-weight:700;font-size:13px;min-height:44px;cursor:pointer}
 .rota{display:flex;flex-direction:column;gap:8px}
 .rhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
@@ -187,6 +187,7 @@ function fotoComp(file){return new Promise((ok,no)=>{const u=URL.createObjectURL
  im.onload=()=>{const m=1280,k=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.72))};
  im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Não consegui ler a foto.'))};im.src=u})}
+const protoCampo=(lista)=>`<div class="card"><h2>Protocolo de entrega</h2><p class="meta">Fotografe todas as páginas, na ordem. Máximo 6.</p><div class="thumbs">${lista.map((f,i)=>`<div class="thumb"><img src="${f}" alt="Página ${i+1}"><span class="meta">Página ${i+1}</span><button type="button" data-a="tirapag" data-k="${i}">Remover</button></div>`).join('')}</div>${lista.length<6?`<label class="fotobtn"><input type="file" accept="image/*" capture="environment" data-foto="p">📷 ${lista.length?'Adicionar página '+(lista.length+1):'Tirar foto da página 1'}</label>`:''}</div>`;
 const fotoCampo=(chave,foto)=>foto?`<div class="thumb"><img src="${foto}" alt="Foto anexada"><button type="button" data-a="tirafoto" data-k="${esc(chave)}">Remover foto</button></div>`
  :`<label class="fotobtn"><input type="file" accept="image/*" capture="environment" data-foto="${esc(chave)}">📷 Tirar foto (opcional)</label>`;
 /* formulário de check-out do SimpliRoute: os mesmos campos do app do SimpliRoute, por tipo de visita */
@@ -525,8 +526,8 @@ function render(){
     else inp=`<input id="${id}" data-fx="${esc(f.key)}" value="${esc(val)}" maxlength="200" autocomplete="off">`;
     return `<label class="${falta?'falta':''}" for="${id}">${lb}${obrig(f)?'':' <i>(se houver)</i>'}${inp}</label>`}).join('')}</div></div>`}
   if(falhou&&!motF)h+=`<fieldset class="card" style="margin:0"><legend class="sr">Motivo</legend><h2>Motivo</h2><div class="mot">${mot.map(m=>`<label><input type="radio" name="mot" value="${esc(m.id)}"${c.motivo===m.id?' checked':''}>${esc(m.nome)}</label>`).join('')}</div></fieldset>`;
-  h+=`<div class="card"><label class="obs">Comentário${falhou&&c.motivo&&/outro/i.test((mot.find(m=>m.id===c.motivo)||{}).nome||'')?' (conte o que houve)':' (opcional)'}<textarea id="coment" maxlength="400" placeholder="Algo que a logística precise saber">${esc(c.comentario)}</textarea></label>${fotoCampo('v',c.foto)}</div>`;
-  if(!falhou&&c.status)h+=`<div class="card"><h2>Assinatura (opcional)</h2><canvas class="ass" id="ass" aria-label="Espaço para assinatura do paciente ou responsável"></canvas><button class="link" type="button" data-a="limpass" style="align-self:flex-start">Limpar assinatura</button></div>`;
+  h+=`<div class="card"><label class="obs">Comentário${falhou&&c.motivo&&/outro/i.test((mot.find(m=>m.id===c.motivo)||{}).nome||'')?' (conte o que houve)':' (opcional)'}<textarea id="coment" maxlength="400" placeholder="Algo que a logística precise saber">${esc(c.comentario)}</textarea></label></div>`;
+  if(v.entrega&&!falhou&&c.status)h+=protoCampo(c.fotos);
   h+='</main>';
   const pode=c.status&&(!falhou||c.motivo||motF);
   h+=`<div class="foot"><div style="display:grid;grid-template-columns:1fr 2fr;gap:8px"><button class="btn line" type="button" data-a="vvoltar">Voltar</button><button class="btn sun" type="button" data-a="venviar"${!pode||S.busy?' disabled':''}>${S.busy?'Enviando…':'Enviar'}</button></div></div>`;
@@ -534,16 +535,10 @@ function render(){
   const tx=$('#coment');if(tx)tx.oninput=()=>{c.comentario=tx.value};
   document.querySelectorAll('input[name=mot]').forEach(i=>i.onchange=()=>{c.motivo=i.value;S.err='';render()});
   document.querySelectorAll('[data-fx]').forEach(i=>{const k=i.dataset.fx;i.oninput=i.onchange=()=>{c.ex[k]=i.value;if(i.tagName==='SELECT'){S.err='';const y=scrollY;render();scrollTo(0,y)}}});
-  const cv=$('#ass');if(cv)assinatura(cv);return}
+  return}
 }
-function assinatura(cv){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1;cv.width=r.width*k;cv.height=r.height*k;const g=cv.getContext('2d');g.scale(k,k);g.lineWidth=2.2;g.lineCap='round';g.strokeStyle='#2b0a1f';
- if(S.co.assImg){const im=new Image();im.onload=()=>g.drawImage(im,0,0,r.width,r.height);im.src=S.co.assImg}
- let d=false;const p=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
- cv.onpointerdown=e=>{d=true;cv.setPointerCapture(e.pointerId);g.beginPath();g.moveTo(...p(e))};
- cv.onpointermove=e=>{if(!d)return;g.lineTo(...p(e));g.stroke();S.co.assinou=true};
- cv.onpointerup=cv.onpointercancel=()=>{if(d&&S.co.assinou)S.co.assImg=cv.toDataURL('image/png');d=false}}
 document.addEventListener('change',async e=>{const i=e.target;if(!i.dataset||!i.dataset.foto||!i.files||!i.files[0])return;const k=i.dataset.foto;
- try{const f=await fotoComp(i.files[0]);if(k==='v'){S.co.foto=f}else if(k==='o'){S.oc.foto=f}else{const id=k.slice(2);if(S.resp[id])S.resp[id].foto=f}render()}catch(x){toast(x.message)}});
+ try{const f=await fotoComp(i.files[0]);if(k==='p'){if(S.co.fotos.length<6)S.co.fotos.push(f)}else if(k==='o'){S.oc.foto=f}else{const id=k.slice(2);if(S.resp[id])S.resp[id].foto=f}render()}catch(x){toast(x.message)}});
 async function acaoRota(acao,extra,okMsg){S.busy=true;render();const g=await pegaGps();
  try{let r=await api(acao,{...extra,...(g||{})});S.busy=false;
   if(!r.ok&&r.sem_sinal&&acao==='rota_finalizar'){render();
@@ -624,21 +619,22 @@ document.addEventListener('click',async e=>{
   try{const r=await api('enviar',{visita:S.vis.id,lat:L.g.lat,lng:L.g.lng,prec:L.g.prec,nota:L.nota||''},'localizacoes');S.busy=false;
    if(!r.ok){S.err=r.erro;render();return}paraLoc();S.locs=S.locs||{enviados:{},locais:{}};S.locs.enviados[String(S.vis.id)]={em:new Date().toISOString(),status:'pendente'};
    toast('📍 Localização enviada. A Central vai conferir e corrigir o endereço.');S.etapa='pronto';S.vis=null;render();scrollTo(0,0)}catch(e){S.busy=false;if(e.message!=='sessao'){S.err=e.message;render()}}return}
- if(a==='fvisita'){const v=(S.rotas||[]).flatMap(r=>r.visitas).find(x=>String(x.id)===b.dataset.v);if(!v)return;S.vis=v;S.co={status:'',motivo:'',comentario:'',foto:null,assImg:null,assinou:false,ex:{},tentou:false};carregaCampos().then(()=>{if(S.etapa==='visita')render()});S.err='';S.etapa='visita';render();scrollTo(0,0);return}
+ if(a==='fvisita'){const v=(S.rotas||[]).flatMap(r=>r.visitas).find(x=>String(x.id)===b.dataset.v);if(!v)return;S.vis=v;S.co={status:'',motivo:'',comentario:'',fotos:[],ex:{},tentou:false};carregaCampos().then(()=>{if(S.etapa==='visita')render()});S.err='';S.etapa='visita';render();scrollTo(0,0);return}
  if(a==='cost'){S.co.status=b.dataset.s;if(S.co.status!=='failed')S.co.motivo='';S.err='';render();return}
- if(a==='limpass'){S.co.assImg=null;S.co.assinou=false;render();return}
+ if(a==='tirapag'){S.co.fotos.splice(+b.dataset.k,1);render();return}
  if(a==='vvoltar'){S.etapa='pronto';S.vis=null;S.err='';render();return}
  if(a==='venviar'){const c=S.co;if(!c.status||(c.status==='failed'&&!c.motivo&&!camposVisita(S.vis,'failed').some(f=>f.quando==='NOK'&&f.type==='DDW')))return;
+  if(S.vis.entrega&&c.status==='completed'&&!c.fotos.length){S.err='Fotografe o protocolo de entrega (todas as páginas).';render();scrollTo(0,0);return}
   const fs=camposVisita(S.vis,c.status),motF=fs.find(f=>f.quando==='NOK'&&f.type==='DDW');
   if(fs.some(f=>obrig(f)&&!String(c.ex[f.key]??'').trim())){c.tentou=true;S.err='Preencha o formulário de check-out.';render();const q=document.querySelector('.frm .falta select,.frm .falta input');if(q)q.focus();return}
   const ex={};fs.forEach(f=>{const x=c.ex[f.key];if(x!==undefined&&String(x).trim()!=='')ex[f.key]=x});
   let motivo=c.motivo,coment=c.comentario;
   if(c.status==='failed'&&motF){const mo=motivoDe(ex[motF.key]);motivo=mo?mo.id:'';if(mo&&/outro/i.test(mo.nome))coment=ex[motF.key]+(coment.trim()?' · '+coment:'')}
   const mo=S.motivos.find(m=>m.id===motivo);if(c.status==='failed'&&!motF&&mo&&/outro/i.test(mo.nome)&&!coment.trim()){S.err='Conte no comentário o que houve.';render();return}
-  const r=await acaoRota('checkout',{visita:S.vis.id,status:c.status,motivo:motivo||undefined,comentario:coment,foto:c.foto||undefined,assinatura:c.status==='completed'&&c.assImg?c.assImg:undefined});
+  const r=await acaoRota('checkout',{visita:S.vis.id,status:c.status,motivo:motivo||undefined,comentario:coment,fotos:S.vis.entrega&&c.status==='completed'&&c.fotos.length?c.fotos:undefined});
   if(r&&Object.keys(ex).length){let f=null;for(let k=0;k<2&&!(f&&f.ok);k++){try{f=await api('salvar',{visita:S.vis.id,extras:ex},'checkout-form')}catch(e){f={ok:false,erro:e.message}}}
    if(!f||!f.ok)toast('A visita foi finalizada, mas o formulário não foi salvo no SimpliRoute. Avise a logística.')}
-  if(r){toast(c.status==='completed'?'Visita finalizada.':'Visita registrada como não realizada.');if(c.foto&&r.foto===false)toast('A foto não foi enviada. Avise a logística se ela for importante.');S.etapa='pronto';S.vis=null;S.co=null;render();scrollTo(0,0)}return}
+  if(r){toast(c.status==='completed'?'Visita finalizada.':'Visita registrada como não realizada.');if(r.foto===false)toast('Nem todas as páginas do protocolo foram enviadas. Avise a logística.');S.etapa='pronto';S.vis=null;S.co=null;render();scrollTo(0,0)}return}
  if(a==='ok'){S.resp[b.dataset.id]={ok:true};S.err='';render();return}
  if(a==='prob'){S.resp[b.dataset.id]={ok:false,obs:(S.resp[b.dataset.id]&&S.resp[b.dataset.id].obs)||''};render();const t=document.querySelector(`[data-obs="${CSS.escape(b.dataset.id)}"]`);if(t)t.focus();return}
  if(a==='proxima'){if(!secCompleta(S.sec))return;S.sec++;render();scrollTo(0,0);return}
