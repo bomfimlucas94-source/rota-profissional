@@ -328,7 +328,7 @@ body.cl main{max-width:none;padding:16px 24px 40px}
 .rtrgs{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}.rtrg{font-size:13px;display:flex;gap:8px;align-items:center}.rtrg small{color:var(--muted)}.rtrg.off{opacity:.5}.rtprio{font-size:12px;color:var(--muted);margin:2px 0 10px}.rtmt{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rtmt small{color:var(--muted)}.rtres3{margin-top:10px;font-size:13px;background:#f1faf4;border:1px solid #b7dfc3;border-radius:10px;padding:8px 10px}
 .rtcomp{background:#fff;border:1px solid var(--warm);border-radius:12px;padding:10px 12px;margin:10px 0}.rtcomp h4{margin:0 0 6px;font-size:13px}.rtcomp table{width:100%;border-collapse:collapse;font-size:13px}.rtcomp th,.rtcomp td{text-align:left;padding:4px 6px;border-bottom:1px solid #f0e8e0}.rtcomp th{font-weight:600;color:var(--muted)}.rtmelhor{color:#256b3a;font-weight:700}.rtpior{color:#9a1f1f;font-weight:700}.rtmv{font-size:12px;margin:8px 0 4px}.rtcomp small{color:var(--muted)}
 .rtfix{cursor:pointer;background:#fff}.rtfix.on{background:#fff3cf;border-color:#e0b64a}.rtv.fix{box-shadow:inset 3px 0 0 #e0b64a}.rtlote{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}.rtlote small{color:var(--muted);font-size:12px}.rtsem.ok{color:#256b3a}.rtsem.warn{color:#8a5a00}.rtsem.bad{color:#9a1f1f}
-.rtbase{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;background:#fff;border:3px solid #6b2a5b;box-shadow:0 2px 6px rgba(0,0,0,.35)}.rtbase.casa{border-color:#c0731c}.rtbase.base{border-color:#6b2a5b}.rtbasebox{margin-top:0;margin-bottom:6px}
+.rtbase{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;background:#fff;border:3px solid #6b2a5b;box-shadow:0 2px 6px rgba(0,0,0,.35)}.rtbase.casa{border-color:#c0731c}.rtbase.base{border-color:#6b2a5b}.rtbasebox{margin-top:0;margin-bottom:6px}.rtfonte{font-size:11.5px;color:var(--mute,#7a6a72);padding:2px 14px 6px}
 .rtend{background:#fbf7f1;border:1px solid var(--warm);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12.5px;display:flex;flex-direction:column;gap:6px}.rtendat{color:var(--muted)}.rtendbus{display:flex;gap:6px}.rtendbus input{flex:1;min-width:0;padding:7px 9px;border:1px solid var(--warm);border-radius:8px}.rtendl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}.rtendl .lnk{text-align:left}.rtendl .lnk.on{font-weight:700}.rtendsel{background:#f1faf4;border:1px solid #b7dfc3;border-radius:8px;padding:6px 8px}.rtendbt{display:flex;gap:8px}.rtnew{font-size:26px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 .rtfun{background:#fff;border:1px dashed var(--warm);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--muted)}.rtfun b{color:var(--ink)}
 .rtprep{flex:none;margin:8px 10px 6px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
@@ -851,7 +851,7 @@ async function ajApi(acao,extra){const r=await fetch(SB+'/functions/v1/rota-edit
 async function ajRotas(){AJ.busy='rotas';AJ.err='';render();try{const r=await ajApi('rotas');AJ.rotas=r.ok?r.rotas:[];if(!r.ok)AJ.err=r.erro;
   if(AJ.veic&&!AJ.route){const x=AJ.rotas.find(z=>normP(z.veiculo)===normP(AJ.veic));if(x){AJ.route=x.id;AJ.busy='';return ajCarregar()}AJ.err='Não achei a rota '+AJ.veic+' em '+dm(AJ.data)+' no SimpliRoute.'}}catch(e){if(e.message!=='sessao')AJ.err=e.message}AJ.busy='';render()}
 async function ajCarregar(){if(!AJ.route)return;AJ.busy='carregar';AJ.err='';AJ.sim=null;AJ.ok=false;render();
- try{const r=await ajApi('carregar',{equipe:RT.eq});if(!r.ok)throw new Error(r.erro);AJ.d=r;r.dep=rtDepDe(AJ.route);AJ.ord=r.rota.visitas.map(v=>({id:v.id,de:v.de,ate:v.ate,duracao:v.duracao}));
+ try{const r=await ajApi('carregar',{equipe:RT.eq});if(!r.ok)throw new Error(r.erro);AJ.d=r;await rtPrepara(r,AJ.route);AJ.ord=r.rota.visitas.map(v=>({id:v.id,de:v.de,ate:v.ate,duracao:v.duracao}));
   if(AJ.pre){const p=AJ.pre;AJ.pre=null;const v=r.rota.visitas.find(x=>!x.feita&&(normP(x.titulo)===normP(p.paciente)||normP(x.titulo).includes(normP(p.paciente))||normP(p.paciente).includes(normP(x.titulo))));
    if(v)ajUsarPedido(v.id,p);else toast('Paciente '+p.paciente+' não encontrado nesta rota.')}
   AJ.busy='';if(r.rota.status!=='finished'&&r.rota.visitas.some(v=>!v.feita))return ajSimular()}
@@ -1228,7 +1228,7 @@ async function rtCarregar(fresco){const dia=RT.data,tem=!!RT.plano;RT.busy=tem&&
  try{const r=await ajApi('plano',{data:dia,cache:!fresco});if(RT.data!==dia)return;if(!r.ok)throw new Error(r.erro||'Não consegui ler o plano no SimpliRoute.');
   const prim=!RT.plano;RT.plano=r;RT.at=r.cache?new Date(r.cache).getTime():Date.now();if(prim)RT.fit=true;
   if(RT.sel&&!r.rotas.some(x=>x.id===RT.sel)){RT.sel=null;AJ.route='';AJ.d=null}
-  rtLocs();rtBasesCarrega();
+  rtLocs();rtBasesCarrega();rtDuracoesCarrega();
   if(r.cache){RT.busy=false;render();return rtCarregar(true)}}
  catch(e){if(e.message!=='sessao')RT.err=e.message}if(RT.data===dia){RT.busy=false;render()}}
 function rtAbrir(id){const r=((RT.plano&&RT.plano.rotas)||[]).find(x=>x.id===id);if(!r)return;
@@ -1293,7 +1293,7 @@ function rtDetalhe(){const r=((RT.plano&&RT.plano.rotas)||[]).find(x=>x.id===RT.
  const R=AJ.d.rota,sim=AJ.sim,mud=ajMudou(),fin=R.status==='finished',P=ajPend(),u=rtUlt(RT.sel),nj=P.filter(ajDifCad).length;
  h+=`<small>${R.status==='started'?'em andamento':R.status==='finished'?'finalizada':'não iniciada'} · saída ${esc(R.inicio)}${R.fim?' · volta '+esc(R.fim):''}${AJ.d.enviada?' · no Minha Rota':''}</small></div><button type="button" class="rtx" data-rt="fechar" aria-label="Fechar a rota">×</button></div>`;
  if(AJ.err)h+=`<p class="err" role="alert">${esc(AJ.err)}</p>`;
- h+=rtBaseHtml(r);h+=rtPreparo(u,nj,P,fin);
+ h+=rtBaseHtml(r);h+=rtFonteHtml();h+=rtPreparo(u,nj,P,fin);
  h+=rtVerif()+rtComp()+rtCards();
  h+=`<div class="rtfoot">${sim?`<div class="rtres2"><span>Volta <b>${esc(sim.atual?sim.atual.fim:'—')}</b> → <b>${esc(sim.fim)}</b></span><span>Atrasos <b class="${sim.atrasos?'ajbad':''}">${sim.atrasos||0}</b></span><span>Espera <b>${sim.espera_total||0} min</b></span></div>`:`<div class="rtres2"><span>${mud?`<b>${mud}</b> alterada(s) · `:''}${AJ.busy==='simular'?'calculando…':'sem pré-visualização'}</span></div>`}
   <div class="rtbt"><button class="btn ghost sm" type="button" data-aj="desfazer"${!mud||AJ.busy?' disabled':''} title="Volta ao plano do SimpliRoute">Manter plano original</button><button class="btn ghost sm" type="button" data-aj="simular"${AJ.busy||!P.length?' disabled':''}>${AJ.busy==='simular'?'Calculando…':'Pré-visualizar'}</button><button class="btn wine sm" type="button" data-aj="aplicar"${AJ.busy||!AJ.ok||!mud||fin?' disabled':''} title="${!AJ.ok?'Faça a pré-visualização primeiro':''}">${AJ.busy==='aplicar'?'Enviando…':'OK, enviar proposta'}</button></div></div>`;
@@ -1666,18 +1666,44 @@ const rtLockSet=id=>RT.locks[id]||(RT.locks[id]=new Set());
 const rtHav=(a,b,c,d)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dg=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))*1.35};
 const RT_MIN_KM=60/25; /* 25 km/h na cidade */
 /* estimativa local de uma ordem: km, atrasos e esperas (a pré-visualização do SimpliRoute dá os números oficiais) */
+/* ===== Roteador v2: tempo de estrada real (OSRM) e duração real das visitas ===== */
+const RT_TRAF=1.3; /* o OSRM dá o tempo "livre"; no trânsito do Rio o real costuma ser maior */
+RT.mx={};RT.du=null;
+async function rtMatriz(d){const pts=[],ix=new Map();
+ if(d.dep){ix.set('dep',pts.length);pts.push([d.dep.lat,d.dep.lng])}
+ d.rota.visitas.forEach(v=>{if(+v.lat&&+v.lng){ix.set(String(v.id),pts.length);pts.push([+v.lat,+v.lng])}});
+ d.mx=null;if(pts.length<2||pts.length>90)return;
+ const key=pts.map(p=>p[0].toFixed(5)+','+p[1].toFixed(5)).join(';');let m=RT.mx[key];
+ if(!m){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+   const r=await fetch('https://router.project-osrm.org/table/v1/driving/'+pts.map(p=>p[1].toFixed(5)+','+p[0].toFixed(5)).join(';')+'?annotations=duration,distance',{signal:c.signal});clearTimeout(t);
+   const j=await r.json();if(j.code==='Ok'&&j.durations&&j.distances)m=RT.mx[key]={dur:j.durations,dist:j.distances}}catch(e){}}
+ if(m)d.mx={ix,dur:m.dur,dist:m.dist}}
+async function rtDuracoesCarrega(){if(RT.du)return;RT.du={};
+ try{const r=await rpc('eq_duracoes',{p_token:S.token});if(r&&r.ok){(r.itens||[]).forEach(i=>{const m=+i.med,n=+i.n;if(n>=2&&m>=3&&m<=150)RT.du[normP(i.titulo)]={med:m,n}});RT.duInfo={n:Object.keys(RT.du).length,erro:r.erro||'',amostra:r.amostra||null}}}catch(e){}
+ RT.props={};if(AJ.d)rtPrepara(AJ.d,AJ.route).then(()=>render())}
+const rtDurDe=v=>{const x=RT.du&&RT.du[normP(v.titulo)];return x?Math.round(x.med):0};
+/* prepara a rota para as estimativas: ponto de partida, matriz de estrada e duração real */
+async function rtPrepara(d,rid){d.dep=rtDepDe(rid);d.dr=new Map();d.nreal=0;
+ if(RTR.dur!==false)d.rota.visitas.forEach(v=>{const x=rtDurDe(v);if(x){d.dr.set(String(v.id),x);d.nreal++}});
+ await rtMatriz(d)}
+function rtFonteHtml(){const d=AJ.d;if(!d)return '';const n=d.rota.visitas.filter(v=>!v.feita).length;
+ return `<div class="rtfonte">📐 Estimativa com ${d.mx?'<b>tempo de estrada real</b> (OSRM)':'distância em linha reta'} · duração <b>real</b> em ${d.nreal||0} de ${d.rota.visitas.length} visitas${d.nreal?'':' (usa 30 min)'}</div>`}
 function rtEst(d,ord){const M=new Map(d.rota.visitas.map(v=>[String(v.id),v]));
  const P=ord.filter(o=>{const v=M.get(String(o.id));return v&&!v.feita});const p0=d.rota.visitas.find(v=>!v.feita);
+ const mx=d.mx,dr=d.dr;
+ /* trecho entre dois pontos: [km, minutos]; usa a matriz de estrada quando existe, senão linha reta ajustada */
+ const leg=(a,b)=>{if(mx){const i=mx.ix.get(a.k),j=mx.ix.get(b.k);if(i!=null&&j!=null){const du=mx.dur[i][j],di=mx.dist[i][j];if(du!=null&&di!=null)return[di/1000,du/60*RT_TRAF]}}
+  const k=rtHav(+a.lat,+a.lng,+b.lat,+b.lng);return[k,k*RT_MIN_KM]};
+ const nd=v=>({k:String(v.id),lat:+v.lat,lng:+v.lng}),ok=a=>a&&+a.lat&&+a.lng;
  let t=ajMin(p0&&p0.eta);if(t==null)t=ajMin(d.rota.inicio);if(t==null)t=480;
- /* com ponto de partida (casa do médico / base): o carro sai de lá na hora da saída e a primeira visita deixa de ser "de graça" */
- const dep=d.dep&&P.length&&!d.rota.visitas.some(v=>v.feita)?d.dep:null;let prev=null;
- if(dep){const ts=ajMin(d.rota.inicio);if(ts!=null)t=ts;else{const v0=M.get(String(P[0].id));t=t-(v0&&+v0.lat?rtHav(dep.lat,dep.lng,+v0.lat,+v0.lng)*RT_MIN_KM:0)}prev={lat:dep.lat,lng:dep.lng}}
+ /* com ponto de partida (casa do médico / base): o carro sai de lá na hora da saída e volta para lá no fim */
+ const dep=d.dep&&P.length&&!d.rota.visitas.some(v=>v.feita)?{k:'dep',lat:d.dep.lat,lng:d.dep.lng}:null;let prev=null;
+ if(dep){const ts=ajMin(d.rota.inicio);if(ts!=null)t=ts;else{const v0=M.get(String(P[0].id));t=t-(v0&&+v0.lat?leg(dep,nd(v0))[1]:0)}prev=dep}
  const t0=t;let km=0,atr=0,natr=0,esp=0;const ch={};
- P.forEach(o=>{const v=M.get(String(o.id));if(prev&&+prev.lat&&+prev.lng&&+v.lat&&+v.lng){const k=rtHav(+prev.lat,+prev.lng,+v.lat,+v.lng);km+=k;t+=k*RT_MIN_KM}
+ P.forEach(o=>{const v=M.get(String(o.id)),cur=nd(v);if(prev&&ok(prev)&&ok(cur)){const [k,m]=leg(prev,cur);km+=k;t+=m}
   let c=t;const de=ajMin(o.de),ate=ajMin(o.ate);if(de!=null&&c<de){esp+=de-c;c=de}if(ate!=null&&c>ate){atr+=c-ate;natr++}
-  ch[o.id]=c;t=c+(+o.duracao||30);prev=v});
- /* com ponto de partida, a rota volta para o mesmo ponto: soma o trecho final (último atendimento → casa/base) */
- if(dep&&prev){const k=rtHav(prev.lat,prev.lng,dep.lat,dep.lng);km+=k;t+=k*RT_MIN_KM}
+  ch[o.id]=c;t=c+(dr&&dr.get(String(o.id))||+o.duracao||30);prev=cur});
+ if(dep&&prev&&ok(prev)){const [k,m]=leg(prev,dep);km+=k;t+=m}
  return{km,atr,natr,esp,fim:t,t0,ch}}
 /* ===== Roteador: ajustar o endereço / pin de uma visita no SimpliRoute ===== */
 RT.end=null;
@@ -1750,7 +1776,7 @@ async function rtBasesCarrega(){if(RT.bases.ok||RT.bases._p)return;RT.bases._p=1
  if(!rtBOk(RT.bases.enf)){try{const c=JSON.parse(localStorage.getItem('lg-baseenf')||'null');if(rtBOk(c))RT.bases.enf=c}catch(e){}}
  if(!rtBOk(RT.bases.enf)){try{const r=await buscaEnd(BASE_ENF_Q);const x=r.ok&&r.res&&r.res[0];if(x){RT.bases.enf={lat:x.lat,lng:x.lng,txt:BASE_ENF_TXT,auto:true};try{localStorage.setItem('lg-baseenf',JSON.stringify(RT.bases.enf))}catch(e){}}}catch(e){if(e.message==='sessao')return}}
  RT.bases.ok=true;RT.bases._p=0;rtBasesAplica();render();if(RT.map)rtDesenha(true)}
-function rtBasesAplica(){if(AJ.d)AJ.d.dep=rtDepDe(AJ.route);RT.props={};RT.res=null}
+function rtBasesAplica(){if(AJ.d)rtPrepara(AJ.d,AJ.route).then(()=>render());RT.props={};RT.res=null}
 function rtBTit(r){return r.equipe==='enfermagem'?'Base da enfermagem':'Casa de '+rtNome(r)}
 function rtBasesMapa(pts){const rs=rtRotas();const ic=(e,t)=>L.divIcon({className:'',html:`<div class="rtbase ${t}">${e}</div>`,iconSize:[34,34],iconAnchor:[17,17]});
  const vistos=new Set();
@@ -1891,7 +1917,7 @@ async function rtLote(){if(RT.lote||!RT.plano)return;const L=rtRotas().filter(r=
  if(RT.sel&&ajMudou()&&!confirm('Há mudanças nesta rota que não foram enviadas. Montar as propostas mesmo assim? (A rota aberta será fechada.)'))return;
  if(RT.sel)rtFechar();RT.lote={n:0,tot:L.length};render();
  for(const r of L){try{AJ.data=RT.data;const x=await ajApi('carregar',{route:r.id,equipe:RT.eq});if(!x.ok)throw new Error(x.erro||'carregar');
-   await znGarante(x.rota.visitas);x.dep=rtDepDe(r.id);const ord=x.rota.visitas.map(v=>({id:v.id,de:v.de,ate:v.ate,duracao:v.duracao}));
+   await znGarante(x.rota.visitas);await rtPrepara(x,r.id);const ord=x.rota.visitas.map(v=>({id:v.id,de:v.de,ate:v.ate,duracao:v.duracao}));
    const y=await rtBusca(x,ord,RT.locks[r.id]||new Set(),rtUlt(r.id),r.id,3);const ids=x.rota.visitas.map(v=>String(v.id)).join(',');
    if(y.erro)throw new Error(y.erro);
    if(y.nada)RT.props[r.id]={nada:true,at:Date.now(),ids};
