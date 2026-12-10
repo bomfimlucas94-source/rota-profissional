@@ -1828,6 +1828,7 @@ function rtEngine(d,ord,opt){const V=new Map(d.rota.visitas.map(v=>[String(v.id)
  if(ini<0)return{ord:all,stats,nolst};
  const P=all.slice(ini),lock=opt.lock||new Set(),fixo=P.map((o,i)=>(i===0&&!(d.dep&&!d.rota.visitas.some(v=>v.feita)))||lock.has(String(o.id)));stats.fixas=P.filter(o=>lock.has(String(o.id))).length;
  if(opt.reg.jan)P.forEach((o,i)=>{if(fixo[i])return;const w=jan1(o.id);if(w&&((w.de||'')!==(o.de||'')||(w.ate||'')!==(o.ate||''))){o.de=w.de||'';o.ate=w.ate||'';nolst.push(String(o.id));stats.jan++}});
+ if(opt.soJanelas)return{ord:all,stats,nolst};
  const hr=new Map();if(opt.reg.hist&&opt.ult)(opt.ult.ordem||[]).map(String).forEach((n,i)=>hr.set(n,i));
  const hk=o=>{const v=V.get(String(o.id));const k=v?hr.get(normP(v.titulo)):undefined;return k==null?-1:k};
  const rk=new Map(P.map(o=>[String(o.id),!!opt.reg.risco&&ehRisco(o.id)]));
@@ -1860,16 +1861,20 @@ async function znGarante(vis){const P=(vis||[]).filter(v=>v.lat!=null&&v.lng!=nu
 async function rtBusca(d,ord,lock,ult,route,n){const cands=[{wj:10,wr:.25},{wj:3,wr:.25},{wj:3,wr:0},{wj:1,wr:0}].slice(0,n||4);
  const vistos=new Set(),L=[];
  for(const w of cands){const m=rtEngine(d,ord,{reg:RTR,lock,ult,wj:w.wj,wr:w.wr});const k=m.ord.map(o=>o.id+'|'+o.de+'|'+o.ate).join(',');if(vistos.has(k))continue;vistos.add(k);L.push(m)}
- const orig=ord.map(o=>o.id+'|'+o.de+'|'+o.ate).join(',');let base=null,melhor=null;
+ const orig=ord.map(o=>o.id+'|'+o.de+'|'+o.ate).join(',');let base=null,base2=null,melhor=null;
+ /* o plano atual também precisa ser medido com as janelas do cadastro: o SimpliRoute não as conhece, e um plano que as descumpre não pode ser tratado como "sem atraso" */
+ if(RTR.jan){const o2=rtEngine(d,ord,{reg:RTR,lock,ult,soJanelas:true});
+  if(o2.nolst.length){try{const r=await ajApi('simular',{route,visitas:o2.ord.map(o=>({id:o.id,de:o.de,ate:o.ate,duracao:+o.duracao}))});if(r.ok)base2=r}catch(e){if(e.message==='sessao')throw e}}}
  for(const m of L){const k=m.ord.map(o=>o.id+'|'+o.de+'|'+o.ate).join(',');if(k===orig&&!m.nolst.length)continue;
   let sim=null;try{const r=await ajApi('simular',{route,visitas:m.ord.map(o=>({id:o.id,de:o.de,ate:o.ate,duracao:+o.duracao}))});if(r.ok)sim=r}catch(e){if(e.message==='sessao')throw e}
   if(!sim)continue;if(!base)base=sim.atual;
   const fim=ajMin(sim.fim),atr=+sim.atrasos||0;m.sim=sim;m.fim=fim;m.atr=atr;
   if(!melhor||atr<melhor.atr||(atr===melhor.atr&&fim<melhor.fim))melhor=m}
  if(!base)return{erro:'O SimpliRoute não calculou as propostas agora. Tente de novo.'};
- const f0=ajMin(base.fim),a0=base.atrasos!=null?+base.atrasos:(d.rota.visitas.filter(v=>!v.feita&&v.ate&&v.eta&&ajMin(v.eta)>ajMin(v.ate)).length);
- const e0=rtEst(d,ord);melhor&&(melhor.stats.sim0={fim:base.fim,atr:a0,esp:base.espera_total||0});
- if(!melhor||melhor.atr>a0||melhor.fim>=f0-1)return{nada:true,base,melhor};
+ const ref=base2||base,f0=ajMin(ref.fim),a0=ref.atrasos!=null?+ref.atrasos:(d.rota.visitas.filter(v=>!v.feita&&v.ate&&v.eta&&ajMin(v.eta)>ajMin(v.ate)).length);
+ melhor&&(melhor.stats.sim0={fim:ref.fim,atr:a0,esp:ref.espera_total||0,janelas:!!base2});
+ /* vale se descumprir menos janelas, ou se descumprir o mesmo e chegar mais cedo */
+ if(!melhor||melhor.atr>a0||(melhor.atr===a0&&melhor.fim>=f0-1))return{nada:true,base,melhor};
  return{m:melhor,base}}
 async function rtMontar(){if(!AJ.d||AJ.busy)return;const lock=rtLockSet(RT.sel);AJ.busy='montar';AJ.err='';render();
  try{const x=await rtBusca(AJ.d,AJ.ord,lock,rtUlt(RT.sel),RT.sel,4);AJ.busy='';
