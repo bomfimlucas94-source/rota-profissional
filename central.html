@@ -328,7 +328,7 @@ body.cl main{max-width:none;padding:16px 24px 40px}
 .rtrgs{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}.rtrg{font-size:13px;display:flex;gap:8px;align-items:center}.rtrg small{color:var(--muted)}.rtrg.off{opacity:.5}.rtprio{font-size:12px;color:var(--muted);margin:2px 0 10px}.rtmt{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rtmt small{color:var(--muted)}.rtres3{margin-top:10px;font-size:13px;background:#f1faf4;border:1px solid #b7dfc3;border-radius:10px;padding:8px 10px}
 .rtcomp{background:#fff;border:1px solid var(--warm);border-radius:12px;padding:10px 12px;margin:10px 0}.rtcomp h4{margin:0 0 6px;font-size:13px}.rtcomp table{width:100%;border-collapse:collapse;font-size:13px}.rtcomp th,.rtcomp td{text-align:left;padding:4px 6px;border-bottom:1px solid #f0e8e0}.rtcomp th{font-weight:600;color:var(--muted)}.rtmelhor{color:#256b3a;font-weight:700}.rtpior{color:#9a1f1f;font-weight:700}.rtmv{font-size:12px;margin:8px 0 4px}.rtcomp small{color:var(--muted)}
 .rtfix{cursor:pointer;background:#fff}.rtfix.on{background:#fff3cf;border-color:#e0b64a}.rtv.fix{box-shadow:inset 3px 0 0 #e0b64a}.rtlote{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}.rtlote small{color:var(--muted);font-size:12px}.rtsem.ok{color:#256b3a}.rtsem.warn{color:#8a5a00}.rtsem.bad{color:#9a1f1f}
-.rtpinb{filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));line-height:0}.rtbase{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;background:#fff;border:3px solid #6b2a5b;box-shadow:0 2px 6px rgba(0,0,0,.35)}.rtbase.casa{border-color:#c0731c}.rtbase.base{border-color:#6b2a5b}.rtlim{width:92px;padding:2px 4px;border:1px solid var(--warm);border-radius:6px;font:inherit}.rtbasebox{margin-top:0;margin-bottom:6px}.rtfonte{font-size:11.5px;color:var(--mute,#7a6a72);padding:2px 14px 6px}
+.rtpinb{filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));line-height:0}.rtbase{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;background:#fff;border:3px solid #6b2a5b;box-shadow:0 2px 6px rgba(0,0,0,.35)}.rtbase.casa{border-color:#c0731c}.rtbase.base{border-color:#6b2a5b}.rtquebra{margin-top:6px;padding:6px 8px;border-radius:8px;background:#fdeaea;color:#8a1c1c;font-size:12px}.rtlim{width:92px;padding:2px 4px;border:1px solid var(--warm);border-radius:6px;font:inherit}.rtbasebox{margin-top:0;margin-bottom:6px}.rtfonte{font-size:11.5px;color:var(--mute,#7a6a72);padding:2px 14px 6px}
 .rtend{background:#fbf7f1;border:1px solid var(--warm);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12.5px;display:flex;flex-direction:column;gap:6px}.rtendat{color:var(--muted)}.rtendbus{display:flex;gap:6px}.rtendbus input{flex:1;min-width:0;padding:7px 9px;border:1px solid var(--warm);border-radius:8px}.rtendl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}.rtendl .lnk{text-align:left}.rtendl .lnk.on{font-weight:700}.rtendsel{background:#f1faf4;border:1px solid #b7dfc3;border-radius:8px;padding:6px 8px}.rtendbt{display:flex;gap:8px}.rtnew{font-size:26px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 .rtfun{background:#fff;border:1px dashed var(--warm);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--muted)}.rtfun b{color:var(--ink)}
 .rtprep{flex:none;margin:8px 10px 6px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
@@ -1843,9 +1843,9 @@ function rtEngine(d,ord,opt){const V=new Map(d.rota.visitas.map(v=>[String(v.id)
  const hk=o=>{const v=V.get(String(o.id));const k=v?hr.get(normP(v.titulo)):undefined;return k==null?-1:k};
  const rk=new Map(P.map(o=>[String(o.id),!!opt.reg.risco&&ehRisco(o.id)])),limR=rtLimRisco(opt.reg);
  const monta=A=>{const out=[];let k=0;P.forEach((o,i)=>{out[i]=fixo[i]?o:A[k++]});return out};
- /* custo em "minutos equivalentes": tempo total de rota + atraso fora da janela (x10) + risco tarde (x0,25 por minuto até chegar) + ordem histórica invertida (0,3 por par) */
- const custo=A=>{const O=monta(A),e=rtEst(d,all.slice(0,ini).concat(O));let c=(e.fim-e.t0)+(opt.wj==null?10:opt.wj)*e.atr;
-  if(opt.reg.risco)O.forEach(o=>{if(rk.get(String(o.id))){c+=(opt.wr==null?0.25:opt.wr)*Math.max(0,e.ch[o.id]-e.t0);c+=10*Math.max(0,e.ch[o.id]-limR)}});
+ /* custo em ordem de prioridade: 1º risco depois do horário-limite (x10000 por minuto), 2º atraso fora da janela (x100), 3º tempo total de rota; desempates: risco cedo (x0,25) e ordem histórica (0,3 por par) */
+ const custo=A=>{const O=monta(A),e=rtEst(d,all.slice(0,ini).concat(O));let c=(e.fim-e.t0)+(opt.wj==null?100:opt.wj)*e.atr;
+  if(opt.reg.risco)O.forEach(o=>{if(rk.get(String(o.id))){c+=(opt.wr==null?0.25:opt.wr)*Math.max(0,e.ch[o.id]-e.t0);c+=10000*Math.max(0,e.ch[o.id]-limR)}});
   if(hr.size){const L=O.map(hk).filter(k=>k>=0);let inv=0;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++)if(L[i]>L[j])inv++;c+=0.3*inv}
   return c};
  const F0=P.filter((o,i)=>!fixo[i]);let F=F0.slice();const c0=custo(F0);let cb=c0;
@@ -1863,13 +1863,14 @@ function rtEngine(d,ord,opt){const V=new Map(d.rota.visitas.map(v=>[String(v.id)
  /* se nada melhorou de verdade, mantém o plano; a janela do cadastro continua aplicada */
  stats.km0=e0.km;stats.km1=e1.km;stats.t0=e0.fim-e0.t0;stats.t1=e1.fim-e1.t0;stats.atr0=e0.natr;stats.atr1=e1.natr;
  stats.rk0=P.filter(o=>rk.get(String(o.id))&&e0.ch[o.id]>limR).length;stats.rk1=fim.filter(o=>rk.get(String(o.id))&&e1.ch[o.id]>limR).length;stats.limR=limR;
+ stats.quebras=[];fim.forEach(o=>{const v=V.get(String(o.id));if(!v||v.feita)return;const c=e1.ch[o.id];if(rk.get(String(o.id))&&c>limR)stats.quebras.push({nome:v.titulo,regra:'risco',chega:c,limite:limR});const at=ajMin(o.ate);if(at!=null&&c>at)stats.quebras.push({nome:v.titulo,regra:'janela',chega:c,limite:at})});
  stats.moveu=F.filter((o,i)=>String(o.id)!==String(F0[i].id)).length;
  return{ord:fim,stats,nolst}}
 /* garante que as zonas de risco dos pacientes já foram consultadas (para montar sem abrir a rota) */
 async function znGarante(vis){const P=(vis||[]).filter(v=>v.lat!=null&&v.lng!=null&&isFinite(+v.lat)&&+v.lat!==0&&!(String(v.id) in ZN)).map(v=>({id:String(v.id),lat:+v.lat,lng:+v.lng}));if(!P.length)return;
  try{const r=await rpc('eq_sr_zonas_de',{p_token:S.token,p_pontos:P});if(r.ok){const z=r.zonas||{};P.forEach(p=>{const x=z[p.id];ZN[p.id]=x||null;if(x&&x.risco===false)AR.ign.add(x.tipo)})}}catch(e){}}
 /* testa vários pesos no motor e deixa o próprio SimpliRoute dizer qual proposta é melhor; só vale se for melhor que o plano atual */
-async function rtBusca(d,ord,lock,ult,route,n){const cands=[{wj:10,wr:.25},{wj:3,wr:.25},{wj:3,wr:0},{wj:1,wr:0}].slice(0,n||4);
+async function rtBusca(d,ord,lock,ult,route,n){const cmpRegras=(a,b)=>(a.rk-b.rk)||(a.atr-b.atr)||(a.fim-b.fim);const cands=[{wj:100,wr:.25},{wj:100,wr:0},{wj:30,wr:.25},{wj:10,wr:0}].slice(0,n||4);
  const vistos=new Set(),L=[];
  for(const w of cands){const m=rtEngine(d,ord,{reg:RTR,lock,ult,wj:w.wj,wr:w.wr});const k=m.ord.map(o=>o.id+'|'+o.de+'|'+o.ate).join(',');if(vistos.has(k))continue;vistos.add(k);L.push(m)}
  const orig=ord.map(o=>o.id+'|'+o.de+'|'+o.ate).join(',');let base=null,base2=null,melhor=null;
@@ -1879,16 +1880,17 @@ async function rtBusca(d,ord,lock,ult,route,n){const cands=[{wj:10,wr:.25},{wj:3
  for(const m of L){const k=m.ord.map(o=>o.id+'|'+o.de+'|'+o.ate).join(',');if(k===orig&&!m.nolst.length)continue;
   let sim=null;try{const r=await ajApi('simular',{route,visitas:m.ord.map(o=>({id:o.id,de:o.de,ate:o.ate,duracao:+o.duracao}))});if(r.ok)sim=r}catch(e){if(e.message==='sessao')throw e}
   if(!sim)continue;if(!base)base=sim.atual;
-  const fim=ajMin(sim.fim),atr=+sim.atrasos||0;m.sim=sim;m.fim=fim;m.atr=atr;m.viol=atr+(m.stats.rk1||0);
-  if(!melhor||m.viol<melhor.viol||(m.viol===melhor.viol&&fim<melhor.fim))melhor=m}
+  const fim=ajMin(sim.fim),atr=+sim.atrasos||0;m.sim=sim;m.fim=fim;m.atr=atr;m.rk=m.stats.rk1||0;
+  if(!melhor||cmpRegras(m,melhor)<0)melhor=m}
  if(!base)return{erro:'O SimpliRoute não calculou as propostas agora. Tente de novo.'};
  const ref=base2||base,f0=ajMin(ref.fim),a0=ref.atrasos!=null?+ref.atrasos:(d.rota.visitas.filter(v=>!v.feita&&v.ate&&v.eta&&ajMin(v.eta)>ajMin(v.ate)).length);
  /* regras do painel: janelas do cadastro + área de risco até o horário-limite; o plano atual é medido com as mesmas regras */
  const eRef=rtEst(d,(base2?rtEngine(d,ord,{reg:RTR,lock,ult,soJanelas:true}).ord:ord)),limR=rtLimRisco(RTR);
- const rk0=RTR.risco?ord.filter(o=>{const v=d.rota.visitas.find(x=>String(x.id)===String(o.id));return v&&!v.feita&&arDe(v)&&eRef.ch[o.id]>limR}).length:0,v0=a0+rk0;
+ const rk0=RTR.risco?ord.filter(o=>{const v=d.rota.visitas.find(x=>String(x.id)===String(o.id));return v&&!v.feita&&arDe(v)&&eRef.ch[o.id]>limR}).length:0;
  melhor&&(melhor.stats.sim0={fim:ref.fim,atr:a0,esp:ref.espera_total||0,janelas:!!base2,rk:rk0});
- /* vale se quebrar menos regras (janela ou risco depois do limite), ou o mesmo e chegar mais cedo */
- if(!melhor||melhor.viol>v0||(melhor.viol===v0&&melhor.fim>=f0-1))return{nada:true,base,melhor};
+ /* prioridade: 1º risco depois do limite, 2º janelas, 3º tempo; só vale se for melhor nessa ordem (no tempo, ao menos 1 min) */
+ const c0=cmpRegras(melhor||{rk:1e9,atr:1e9,fim:1e9},{rk:rk0,atr:a0,fim:f0});
+ if(!melhor||c0>0||(c0===0&&melhor.fim>=f0-1))return{nada:true,base,melhor};
  return{m:melhor,base}}
 async function rtMontar(){if(!AJ.d||AJ.busy)return;const lock=rtLockSet(RT.sel);AJ.busy='montar';AJ.err='';render();
  try{const x=await rtBusca(AJ.d,AJ.ord,lock,rtUlt(RT.sel),RT.sel,4);AJ.busy='';
@@ -1909,10 +1911,10 @@ function rtPreparo(u,nj,P,fin){const risco=P.map(o=>({o,v:ajV(o.id)})).filter(x=
  const r=RT.res&&RT.res.stats,pr=RT.props[RT.sel];
  const ck=(k,t,dis,tit)=>`<label class="rtrg${dis?' off':''}" title="${esc(tit||'')}"><input type="checkbox" data-rtreg="${k}"${RTR[k]&&!dis?' checked':''}${dis?' disabled':''}> ${t}</label>`;
  return `<div class="rtprep"><div class="rtph">Diagnóstico</div><div class="rtdgs">${dg}</div>
-  <div class="rtph">Regras da proposta</div><div class="rtrgs">${ck('jan','📋 Respeitar janelas do cadastro <small>(aplica e evita atraso)</small>',fin)}${ck('risco','⚠ Visitar áreas de risco até <input type="time" class="rtlim" data-rtriscoate="1" value="'+esc(RTR.riscoAte||'12:00')+'"'+(fin?' disabled':'')+'> <small>(regra firme, como a janela)</small>',fin)}${ck('hist','🕘 Preferir a ordem do último atendimento <small>(desempate)</small>',!u,u?'':'Sem rota anterior parecida')}</div>
-  <p class="rtprio">A proposta busca o <b>menor tempo e o menor km</b>, saindo e voltando ao mesmo ponto (casa do médico ou base da enfermagem) quando cadastrado; sem ponto, parte da 1ª visita pendente. Janela fora do horário e área de risco depois do horário-limite pesam muito; a ordem do último atendimento só desempata. Visitas 📌 não mudam.</p>
+  <div class="rtph">Regras da proposta</div><div class="rtrgs">${ck('risco','1º ⚠ Visitar áreas de risco até <input type="time" class="rtlim" data-rtriscoate="1" value="'+esc(RTR.riscoAte||'12:00')+'"'+(fin?' disabled':'')+'> <small>(prioridade máxima)</small>',fin)}${ck('jan','2º 📋 Respeitar janelas do cadastro <small>(aplica e evita atraso)</small>',fin)}${ck('hist','🕘 Preferir a ordem do último atendimento <small>(desempate)</small>',!u,u?'':'Sem rota anterior parecida')}</div>
+  <p class="rtprio"><b>Prioridade:</b> 1º área de risco até o horário-limite · 2º janelas do cadastro · 3º <b>menor tempo e km</b>, saindo e voltando ao mesmo ponto (casa do médico ou base da enfermagem) quando cadastrado. Se não couber tudo, a proposta é a melhor possível e o painel avisa o que ficou de fora. Visitas 📌 não mudam.</p>
   <div class="rtmt"><button class="btn wine sm" type="button" data-rtprop="1"${AJ.busy||fin||P.length<2&&!nj?' disabled':''}>${AJ.busy==='montar'?'Testando no SimpliRoute…':'Montar proposta'}</button>${lock.size?`<small>${lock.size} ${lock.size===1?'fixada':'fixadas'} 📌</small>`:'<small>Use 📌 para fixar uma visita: nenhuma regra mexe nela.</small>'}</div>
-  ${r?`<div class="rtres3">${RT.res.nada?`Nenhuma proposta ficou melhor que o plano do SimpliRoute${RT.res.base?` (volta ${esc(RT.res.base.fim)})`:''}${RT.res.sim?`: a melhor testada voltaria às ${esc(RT.res.sim.fim)} com ${RT.res.sim.atrasos||0} fora da janela`:''}. Mantive o plano original.`:`Proposta montada: <b>${r.moveu||0}</b> ${r.moveu===1?'visita mudou':'visitas mudaram'} de lugar · distância <b>${(Math.round(r.km0*10)/10).toLocaleString('pt-BR')} → ${(Math.round(r.km1*10)/10).toLocaleString('pt-BR')} km</b> (estim.) · fora da janela <b>${r.atr0} → ${r.atr1}</b>${RTR.risco&&(r.rk0||r.rk1)?` · risco depois das ${rtHmTxt(r.limR)} <b>${r.rk0} → ${r.rk1}</b>`:''}${r.jan?` · ${r.jan} janela${r.jan===1?'':'s'} do cadastro aplicada${r.jan===1?'':'s'}`:''}${r.fixas?` · ${r.fixas} fixada${r.fixas===1?'':'s'}`:''}`}</div>`:pr&&!r?`<div class="rtres3">Proposta do lote pronta e aplicada abaixo.</div>`:''}</div>`}
+  ${r?`<div class="rtres3">${RT.res.nada?`Nenhuma proposta ficou melhor que o plano do SimpliRoute${RT.res.base?` (volta ${esc(RT.res.base.fim)})`:''}${RT.res.sim?`: a melhor testada voltaria às ${esc(RT.res.sim.fim)} com ${RT.res.sim.atrasos||0} fora da janela`:''}. Mantive o plano original.`:`Proposta montada: <b>${r.moveu||0}</b> ${r.moveu===1?'visita mudou':'visitas mudaram'} de lugar · distância <b>${(Math.round(r.km0*10)/10).toLocaleString('pt-BR')} → ${(Math.round(r.km1*10)/10).toLocaleString('pt-BR')} km</b> (estim.) · fora da janela <b>${r.atr0} → ${r.atr1}</b>${RTR.risco&&(r.rk0||r.rk1)?` · risco depois das ${rtHmTxt(r.limR)} <b>${r.rk0} → ${r.rk1}</b>`:''}${r.jan?` · ${r.jan} janela${r.jan===1?'':'s'} do cadastro aplicada${r.jan===1?'':'s'}`:''}${(r.quebras||[]).length?`<div class="rtquebra">⚠ Não coube tudo: ${r.quebras.map(q=>esc(String(q.nome).split(' ').slice(0,2).join(' '))+(q.regra==='risco'?' (risco) chega às '+rtHmTxt(q.chega)+', depois das '+rtHmTxt(q.limite):' chega às '+rtHmTxt(q.chega)+', janela até '+rtHmTxt(q.limite))).join('; ')}.</div>`:''}${r.fixas?` · ${r.fixas} fixada${r.fixas===1?'':'s'}`:''}`}</div>`:pr&&!r?`<div class="rtres3">Proposta do lote pronta e aplicada abaixo.</div>`:''}</div>`}
 /* comparativo: plano do SimpliRoute × sua versão */
 function rtComp(){if(!AJ.d)return'';const d=AJ.d,mud=ajMudou();if(!mud)return'';
  const a=rtEst(d,d.rota.visitas.map(v=>({id:v.id,de:v.de,ate:v.ate,duracao:v.duracao}))),b=rtEst(d,AJ.ord),sim=AJ.sim,sa=sim&&sim.atual;
