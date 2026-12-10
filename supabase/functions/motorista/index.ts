@@ -64,6 +64,36 @@ async function guardaFoto(b64: string, pasta: string) {
   return `${URL_}/storage/v1/object/public/inspecoes/${nome}`;
 }
 
+
+// foto da inspeção como ARQUIVO no Geotab: cria o MediaFile (imagem ligada ao carro e ao motorista) e envia os bytes (multipart).
+// O layout exato do multipart não está documentado: tenta variações e registra cada tentativa (geotab_foto) para diagnóstico.
+async function anexaFotoGeotab(b64: string, nome: string, deviceId: string, driverId: string, motId: number | null): Promise<string | null> {
+  try {
+    const bin = Uint8Array.from(atob(b64.replace(/^data:[^,]+,/, "")), (c) => c.charCodeAt(0));
+    if (bin.length > 9e6) { await log(motId, "geotab_foto", false, "foto grande demais: " + bin.length); return null; }
+    const agora = iso();
+    const id = await gt("Add", { typeName: "MediaFile", entity: { name: nome, device: { id: deviceId }, driver: { id: driverId }, mediaType: "Image", fromDate: agora, toDate: agora } });
+    if (!id) return null;
+    const lay = ["rpc", "campos"] as const;
+    for (let i = 0; i < lay.length; i++) {
+      try {
+        const fd = new FormData();
+        const params = { mediaFile: { id }, credentials: SESS!.cred };
+        if (lay[i] === "rpc") fd.append("JSON-RPC", JSON.stringify({ method: "UploadMediaFile", params }));
+        else { fd.append("method", "UploadMediaFile"); fd.append("params", JSON.stringify(params)); }
+        fd.append("file", new Blob([bin], { type: "image/jpeg" }), nome);
+        const r = await fetch(`https://${SESS!.srv}/apiv1`, { method: "POST", body: fd });
+        const t = (await r.text()).slice(0, 200);
+        const ok = r.ok && !/"error"/.test(t);
+        await log(motId, "geotab_foto", ok, `media ${id} layout ${lay[i]} -> ${r.status} ${ok ? "ok" : t.replace(/sessionId[^,}]*/g, "sessionId:…")}`);
+        if (ok) return String(id);
+      } catch (e) { await log(motId, "geotab_foto", false, `media ${id} layout ${lay[i]} erro: ${(e as Error).message}`); }
+    }
+    await gt("Remove", { typeName: "MediaFile", entity: { id } }).catch(() => {});
+    return null;
+  } catch (e) { await log(motId, "geotab_foto", false, (e as Error).message); return null; }
+}
+
 // ---- SimpliRoute ----
 const SR = "https://api.simpliroute.com";
 const SR_INTEGRACAO = 624091; // usuário co-motorista "Integração minha rota"
@@ -400,13 +430,17 @@ Deno.serve(async (req: Request) => {
       const prob = Object.entries(resp).filter(([, v]: any) => v && v.ok === false).map(([id, v]: any) => ({ id, obs: String(v.obs || "").trim().slice(0, 500), foto: typeof v.foto === "string" && v.foto.length > 100 ? v.foto : null }));
       if (prob.some((p) => !p.obs)) return out({ ok: false, erro: "Descreva cada problema marcado." });
       const dt = iso();
-      const fotos = new Map<string, string>(), fotoErro: string[] = [];
+      const fotos = new Map<string, string>(), anexos = new Map<string, string>(), fotoErro: string[] = [];
       for (const p of prob) {
         if (!p.foto) continue;
+        // 1) arquivo direto no Geotab (anexo da observação do defeito); 2) cópia no Minha Rota, que a Central usa para mostrar a foto
+        const mid = await anexaFotoGeotab(p.foto, `inspecao-${turno.placa}-${p.id}.jpg`, turno.device_id, me.geotab_id, me.id);
+        if (mid) anexos.set(p.id, mid);
         try { fotos.set(p.id, await guardaFoto(p.foto, turno.placa + "/" + dt.slice(0, 10))); }
-        catch (e) { fotoErro.push(itens.get(p.id)?.nome || p.id); await log(me.id, "foto_inspecao", false, (e as Error).message); }
+        catch (e) { if (!mid) fotoErro.push(itens.get(p.id)?.nome || p.id); await log(me.id, "foto_inspecao", false, (e as Error).message); }
       }
-      const novosDef = () => prob.map((p) => ({ defect: { id: p.id }, defectRemarks: [{ remark: p.obs + (fotos.has(p.id) ? " · Foto: " + fotos.get(p.id) : ""), dateTime: dt, user: { id: me.geotab_id } }] }));
+      // com o anexo no Geotab não vai link no texto; sem anexo, o link continua como reserva
+      const novosDef = () => prob.map((p) => ({ defect: { id: p.id }, defectRemarks: [{ remark: p.obs + (!anexos.has(p.id) && fotos.has(p.id) ? " · Foto: " + fotos.get(p.id) : ""), dateTime: dt, user: { id: me.geotab_id }, ...(anexos.has(p.id) ? { mediaFiles: [{ id: anexos.get(p.id) }] } : {}) }] }));
       // carregar = repete os defeitos que vêm da inspeção anterior do carro (o Geotab exige, como faz o Geotab Drive)
       const novoDvir = async (carregar: boolean) => {
         let lista: any[] = novosDef();
@@ -445,7 +479,7 @@ Deno.serve(async (req: Request) => {
       const def = prob.map(({ foto, ...p }) => ({ ...p, foto: fotos.get(p.id) || null, nome: itens.get(p.id)?.nome, secao: itens.get(p.id)?.secao, critico: !!itens.get(p.id)?.critico }));
       const critico = def.some((d) => d.critico);
       const t = await rpc("srv_mot_turno", { p: { id: turno.id, inspecao_id: dvirId, inspecao_em: dt, defeitos: def, critico } });
-      await log(me.id, "geotab_inspecao", true, { placa: turno.placa, dvir: dvirId, defeitos: def.length, critico, fotos: fotos.size, fotos_falharam: fotoErro.length });
+      await log(me.id, "geotab_inspecao", true, { placa: turno.placa, dvir: dvirId, defeitos: def.length, critico, fotos: fotos.size, anexos_geotab: anexos.size, fotos_falharam: fotoErro.length });
       return out({ ok: true, turno: t, fotos_falharam: fotoErro });
     }
 
