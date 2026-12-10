@@ -110,7 +110,7 @@ async function rotasDoMotorista(srId: number, dia: string) {
   return rs.map((r: any) => ({
     id: String(r.id), status: r.status, inicio: hmSP(r.start_time), fim: hmSP(r.end_time), prev_inicio: hmS(r.estimated_time_start), prev_fim: hmS(r.estimated_time_end),
     visitas: vs.filter((v) => String(v.route) === String(r.id)).sort((a, b) => (a.order ?? 999) - (b.order ?? 999)).map((v, i) => ({
-      id: v.id, ordem: i + 1, titulo: String(v.title || "").trim(), endereco: v.address || "", status: v.status, tipo: v.visit_type || "",
+      id: v.id, ordem: i + 1, titulo: String(v.title || "").trim(), endereco: v.address || "", status: v.status, tipo: v.visit_type || "", entrega: ehEntrega(v.visit_type),
       prev: hmS(v.estimated_time_arrival), janela: [hmS(v.window_start), hmS(v.window_end)].filter(Boolean).join("–"),
       lat: v.latitude ? +v.latitude : null, lng: v.longitude ? +v.longitude : null, checkin: v.checkin_time || null, checkout: v.checkout_time || null, obs: v.notes || "",
     })),
@@ -120,7 +120,10 @@ async function rotasDoMotorista(srId: number, dia: string) {
 // PREENCHER com os valores reais (ex.: ["entrega"]). Vazio = a foto não é exigida em nenhum tipo.
 const ENTREGA_TIPOS: string[] = [];
 const normT = (t: unknown) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-const ehEntrega = (t: unknown) => ENTREGA_TIPOS.length > 0 && ENTREGA_TIPOS.map(normT).includes(normT(t));
+// entrega = tipo listado acima OU qualquer tipo cujo nome contenha "entrega"
+const ehEntrega = (t: unknown) => { const n = normT(t); return !!n && (ENTREGA_TIPOS.map(normT).includes(n) || n.includes("entrega")); };
+const MAX_PAGINAS = 6;
+const listaFotos = (b: any): string[] => (Array.isArray(b.fotos) ? b.fotos : (typeof b.foto === "string" ? [b.foto] : [])).filter((f: unknown) => typeof f === "string" && (f as string).length > 100).slice(0, MAX_PAGINAS);
 
 // Anexa a foto na visita do SimpliRoute como ARQUIVO (multipart), sem link. Deve rodar DEPOIS do check-out.
 // Cada tentativa é registrada no log (sr_foto) com o código e o corpo da resposta, para diagnóstico.
@@ -500,34 +503,39 @@ Deno.serve(async (req: Request) => {
       }
       // reenvio da foto de uma visita que já teve check-out (quando o envio falhou antes)
       if (acao === "foto_reenviar") {
-        if (!(typeof b.foto === "string" && b.foto.length > 100)) return out({ ok: false, erro: "Tire a foto do protocolo." });
+        const fs = listaFotos(b);
+        if (!fs.length) return out({ ok: false, erro: "Tire a foto do protocolo." });
         if (!v.checkout) return out({ ok: false, erro: "Finalize a visita antes de enviar a foto." });
-        const okF = await enviaFotoSR(+v.id, b.foto, `minharota-${v.id}.jpg`, me.id);
-        if (!okF) await guardaProtocolo(b.foto, +v.id, dia);
-        return out({ ok: okF, foto: okF, erro: okF ? undefined : "O SimpliRoute não aceitou a foto agora. Tente de novo em instantes ou avise a Logística." });
+        const falhas: number[] = [];
+        for (let i = 0; i < fs.length; i++) { if (!(await enviaFotoSR(+v.id, fs[i], `minharota-${v.id}-p${i + 1}.jpg`, me.id))) { falhas.push(i); await guardaProtocolo(fs[i], +v.id, dia); } }
+        return out({ ok: !falhas.length, foto: !falhas.length, falharam: falhas, erro: falhas.length ? "O SimpliRoute não aceitou " + (falhas.length === fs.length ? "a foto" : "todas as páginas") + " agora. Tente de novo em instantes ou avise a Logística." : undefined });
       }
       // checkout
       const status = b.status === "failed" ? "failed" : "completed";
       const txt = String(b.comentario || "").trim().slice(0, 400);
       const motivo = b.motivo ? (await observacoes()).find((o: any) => String(o.id) === String(b.motivo)) : null;
       if (status === "failed" && !motivo) return out({ ok: false, erro: "Escolha o motivo." });
-      const temFoto = typeof b.foto === "string" && b.foto.length > 100;
+      // só entrega leva foto do protocolo (várias páginas); visita comum não tem foto nem assinatura
+      const fotos = ehEntrega(v.tipo) ? listaFotos(b) : [];
+      const temFoto = fotos.length > 0;
       // entrega realizada: o protocolo assinado é obrigatório (conferido aqui, não só no app)
       if (status === "completed" && ehEntrega(v.tipo) && !temFoto) return out({ ok: false, erro: "Anexe a foto do protocolo assinado para finalizar a entrega." });
       const corpo: any = { status, checkout_time: iso(), checkout_latitude: la6, checkout_longitude: lo6,
         checkout_comment: `[Minha Rota · ${me.nome}]` + (motivo ? " " + motivo.nome + "." : "") + (txt ? " " + txt : "") };
       if (motivo?.sr) corpo.checkout_observation = motivo.id;
-      if (typeof b.assinatura === "string" && b.assinatura.length > 100) corpo.signature = b.assinatura.replace(/^data:[^,]+,/, "");
       if (!v.checkin) await sr("POST", `/v1/mobile/visit/${v.id}/checkin/`, { checkin_time: iso(), checkin_latitude: la6, checkin_longitude: lo6 }, "integracao").catch(() => {});
       await sr("POST", `/v1/mobile/visit/${v.id}/checkout/`, corpo, "integracao");
       // foto: depois do check-out, como arquivo anexado à visita (sem link no comentário)
-      let fotoOk: boolean | null = null, guardada = false;
+      let fotoOk: boolean | null = null, guardada = false, enviadas = 0;
       if (temFoto) {
-        fotoOk = await enviaFotoSR(+v.id, b.foto, `minharota-${v.id}.jpg`, me.id);
-        if (!fotoOk) guardada = await guardaProtocolo(b.foto, +v.id, dia);
+        for (let i = 0; i < fotos.length; i++) {
+          if (await enviaFotoSR(+v.id, fotos[i], `minharota-${v.id}-p${i + 1}.jpg`, me.id)) enviadas++;
+          else if (await guardaProtocolo(fotos[i], +v.id, dia)) guardada = true;
+        }
+        fotoOk = enviadas === fotos.length;
       }
-      await log(me.id, "sr_checkout", true, { visita: v.id, tipo: v.tipo || "", status, foto: fotoOk, guardada, assinatura: !!corpo.signature });
-      return out({ ok: true, foto: fotoOk, foto_guardada: guardada, assinatura: !!corpo.signature, rotas: await rotasDoMotorista(me.sr_id, dia) });
+      await log(me.id, "sr_checkout", true, { visita: v.id, tipo: v.tipo || "", status, paginas: fotos.length, enviadas, guardada });
+      return out({ ok: true, foto: fotoOk, paginas: fotos.length, enviadas, foto_guardada: guardada, rotas: await rotasDoMotorista(me.sr_id, dia) });
     }
 
     return out({ ok: false, erro: "Ação desconhecida." });
