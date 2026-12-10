@@ -328,7 +328,7 @@ body.cl main{max-width:none;padding:16px 24px 40px}
 .rtrgs{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}.rtrg{font-size:13px;display:flex;gap:8px;align-items:center}.rtrg small{color:var(--muted)}.rtrg.off{opacity:.5}.rtprio{font-size:12px;color:var(--muted);margin:2px 0 10px}.rtmt{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rtmt small{color:var(--muted)}.rtres3{margin-top:10px;font-size:13px;background:#f1faf4;border:1px solid #b7dfc3;border-radius:10px;padding:8px 10px}
 .rtcomp{background:#fff;border:1px solid var(--warm);border-radius:12px;padding:10px 12px;margin:10px 0}.rtcomp h4{margin:0 0 6px;font-size:13px}.rtcomp table{width:100%;border-collapse:collapse;font-size:13px}.rtcomp th,.rtcomp td{text-align:left;padding:4px 6px;border-bottom:1px solid #f0e8e0}.rtcomp th{font-weight:600;color:var(--muted)}.rtmelhor{color:#256b3a;font-weight:700}.rtpior{color:#9a1f1f;font-weight:700}.rtmv{font-size:12px;margin:8px 0 4px}.rtcomp small{color:var(--muted)}
 .rtfix{cursor:pointer;background:#fff}.rtfix.on{background:#fff3cf;border-color:#e0b64a}.rtv.fix{box-shadow:inset 3px 0 0 #e0b64a}.rtlote{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}.rtlote small{color:var(--muted);font-size:12px}.rtsem.ok{color:#256b3a}.rtsem.warn{color:#8a5a00}.rtsem.bad{color:#9a1f1f}
-.rtbase{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;background:#fff;border:3px solid #6b2a5b;box-shadow:0 2px 6px rgba(0,0,0,.35)}.rtbase.casa{border-color:#c0731c}.rtbase.base{border-color:#6b2a5b}.rtlim{width:92px;padding:2px 4px;border:1px solid var(--warm);border-radius:6px;font:inherit}.rtbasebox{margin-top:0;margin-bottom:6px}.rtfonte{font-size:11.5px;color:var(--mute,#7a6a72);padding:2px 14px 6px}
+.rtpinb{filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));line-height:0}.rtbase{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;background:#fff;border:3px solid #6b2a5b;box-shadow:0 2px 6px rgba(0,0,0,.35)}.rtbase.casa{border-color:#c0731c}.rtbase.base{border-color:#6b2a5b}.rtlim{width:92px;padding:2px 4px;border:1px solid var(--warm);border-radius:6px;font:inherit}.rtbasebox{margin-top:0;margin-bottom:6px}.rtfonte{font-size:11.5px;color:var(--mute,#7a6a72);padding:2px 14px 6px}
 .rtend{background:#fbf7f1;border:1px solid var(--warm);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12.5px;display:flex;flex-direction:column;gap:6px}.rtendat{color:var(--muted)}.rtendbus{display:flex;gap:6px}.rtendbus input{flex:1;min-width:0;padding:7px 9px;border:1px solid var(--warm);border-radius:8px}.rtendl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}.rtendl .lnk{text-align:left}.rtendl .lnk.on{font-weight:700}.rtendsel{background:#f1faf4;border:1px solid #b7dfc3;border-radius:8px;padding:6px 8px}.rtendbt{display:flex;gap:8px}.rtnew{font-size:26px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 .rtfun{background:#fff;border:1px dashed var(--warm);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--muted)}.rtfun b{color:var(--ink)}
 .rtprep{flex:none;margin:8px 10px 6px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
@@ -610,9 +610,9 @@ async function desenhaFrota(){const slot=document.getElementById('fmapa-slot');i
  setTimeout(()=>F.map&&F.map.invalidateSize(),0);
  if(F.lay)F.lay.remove();F.lay=L.layerGroup().addTo(F.map);const pts=[];
  if(F.outros)(F.d.outros||[]).forEach(c=>{L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:`<div class="fout2" style="transform:rotate(${fDir(c)}deg)">${c.device?fCarSolar(c,11,18):fCarSvg(c.dirigindo?'#c9a35c':'#9a8f94',12,20)}</div>`,iconSize:[20,20],iconAnchor:[10,10]})}).bindTooltip(esc(c.placa)+' · '+esc(fMod(c))+(c.motorista?'<br>'+esc(c.motorista):'')+'<br>'+(c.dirigindo?c.velocidade+' km/h':'parado')+' · '+fIdade(c.posicao_em)).addTo(F.lay)});
- rtBasesCarrega();if(RT.bases.ok){const ic=(e,t)=>L.divIcon({className:'',html:`<div class="rtbase ${t}">${e}</div>`,iconSize:[34,34],iconAnchor:[17,17]}),vi=new Set();
-  fRotas().forEach(r=>{if(r.route_id!==F.sel)return;if((r.equipe||'medica')==='enfermagem'){const b=RT.bases.enf;if(rtBOk(b)&&!vi.has('enf')){vi.add('enf');L.marker([+b.lat,+b.lng],{zIndexOffset:300,icon:ic('🏢','base')}).bindTooltip('<b>Base da enfermagem</b><br>'+esc(b.txt||'')).addTo(F.lay)}return}
-   (r.medicos||[]).forEach(m=>{const k=normP(m),b=RT.bases.prof[k];if(!rtBOk(b)||vi.has(k))return;vi.add(k);L.marker([+b.lat,+b.lng],{zIndexOffset:300,icon:ic('🏠','casa')}).bindTooltip('<b>Casa de '+esc(m)+'</b><br>'+esc(b.txt||'')).addTo(F.lay)})})}
+ rtBasesCarrega();if(RT.bases.ok){const vi=new Set();
+  fRotas().forEach(r=>{if(r.route_id!==F.sel)return;if((r.equipe||'medica')==='enfermagem'){const b=RT.bases.enf;if(rtBOk(b)&&!vi.has('enf')){vi.add('enf');L.marker([+b.lat,+b.lng],{zIndexOffset:300,icon:rtPinIcon('base')}).bindTooltip('<b>Base da enfermagem</b><br>'+esc(b.txt||'')).addTo(F.lay)}return}
+   (r.medicos||[]).forEach(m=>{const k=normP(m),b=RT.bases.prof[k];if(!rtBOk(b)||vi.has(k))return;vi.add(k);L.marker([+b.lat,+b.lng],{zIndexOffset:300,icon:rtPinIcon('casa')}).bindTooltip('<b>Casa de '+esc(m)+'</b><br>'+esc(b.txt||'')).addTo(F.lay)})})}
  fRotas().forEach(r=>{const c=r.carro;if(!c||c.lat==null)return;const st=fSit(r);
   const tip=`<b>${esc(r.veiculo)}</b> · ${esc(c.placa)}<br>${esc(r.medicos.join(', '))}<br>Mot. ${esc(r.motorista)}<br>${st[0]} · ${r.feitas}/${r.total} visitas<br>${c.comunicando===false?'sem sinal':c.dirigindo?c.velocidade+' km/h':'parado'} · ${fIdade(c.posicao_em)}`;
   L.marker([c.lat,c.lng],{zIndexOffset:500,icon:L.divIcon({className:'',html:`<div class="fcar2${F.sel===r.route_id?' sel':''}"><div class="frot" style="transform:rotate(${fDir(c)}deg)">${c.device?fCarSolar(c,20,33):fCarSvg(c.comunicando===false?'#9a8f94':c.dirigindo?'#f5a623':'#5f0040',20,34)}</div><span class="fnum${c.comunicando===false?' off':c.dirigindo?' mov':''}">${esc(fNum(r.veiculo))}</span></div>`,iconSize:[36,36],iconAnchor:[18,18]})}).bindTooltip(tip).on('click',()=>{F.sel=r.route_id;render()}).addTo(F.lay);pts.push([c.lat,c.lng]);
@@ -1666,6 +1666,12 @@ const rtLockSet=id=>RT.locks[id]||(RT.locks[id]=new Set());
 const rtHav=(a,b,c,d)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dg=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))*1.35};
 const RT_MIN_KM=60/25; /* 25 km/h na cidade */
 /* estimativa local de uma ordem: km, atrasos e esperas (a pré-visualização do SimpliRoute dá os números oficiais) */
+/* ícones dos pontos de partida: pino com casa (médico) ou prédio com cruz (base da enfermagem) */
+function rtPinBase(tipo){const base=tipo==='base',cor=base?'#5f0040':'#c9611a',glifo=base
+ ?'<path d="M10.5 12h13v14h-13z" fill="#fff"/><path d="M15.9 14.6h2.2v2.7h2.7v2.2h-2.7v2.7h-2.2v-2.7h-2.7v-2.2h2.7z" fill="'+cor+'"/><path d="M13 23.4h3v2.6h-3zM18 23.4h3v2.6h-3z" fill="'+cor+'" opacity=".55"/>'
+ :'<path d="M17 10.8 7.6 19h2.7v7.2h4.3v-5h4.8v5h4.3V19h2.7z" fill="#fff"/>';
+ return `<div class="rtpinb ${tipo}"><svg width="38" height="48" viewBox="0 0 34 44" aria-hidden="true"><path d="M17 42.5S3 27.6 3 16.8a14 14 0 0 1 28 0C31 27.6 17 42.5 17 42.5z" fill="${cor}" stroke="#fff" stroke-width="2"/>${glifo}</svg></div>`}
+const rtPinIcon=tipo=>L.divIcon({className:'',html:rtPinBase(tipo),iconSize:[38,48],iconAnchor:[19,46],tooltipAnchor:[0,-40]});
 /* horário-limite para visitar áreas de risco (regra firme do painel) */
 const rtLimRisco=reg=>{const m=ajMin((reg&&reg.riscoAte)||'12:00');return m==null?720:m};
 const rtHmTxt=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.round(m%60)).padStart(2,'0');
@@ -1682,7 +1688,9 @@ async function rtMatriz(d){const pts=[],ix=new Map();
    const j=await r.json();if(j.code==='Ok'&&j.durations&&j.distances)m=RT.mx[key]={dur:j.durations,dist:j.distances}}catch(e){}}
  if(m)d.mx={ix,dur:m.dur,dist:m.dist}}
 async function rtDuracoesCarrega(){if(RT.du)return;RT.du={};
- try{const r=await rpc('eq_duracoes',{p_token:S.token});if(r&&r.ok){(r.itens||[]).forEach(i=>{const m=+i.med,n=+i.n;if(n>=2&&m>=3&&m<=150)RT.du[normP(i.titulo)]={med:m,n}});RT.duInfo={n:Object.keys(RT.du).length,erro:r.erro||'',amostra:r.amostra||null}}}catch(e){}
+ try{const r=await rpc('eq_duracoes',{p_token:S.token});if(r&&r.ok){(r.itens||[]).forEach(i=>{const m=+i.med,n=+i.n;if(n>=2&&m>=3&&m<=150)RT.du[normP(i.titulo)]={med:m,n}});RT.duInfo={n:Object.keys(RT.du).length,em:r.atualizado_em||null};
+  /* sem dados ou com mais de 7 dias: pede ao servidor para recalcular a partir do SimpliRoute (uma vez por sessão, em segundo plano) */
+  if((!r.atualizado_em||Date.now()-new Date(r.atualizado_em).getTime()>7*864e5)&&!RT.duAtualiza){RT.duAtualiza=1;endApi('duracoes',{dias:45}).then(x=>{if(x&&x.ok){RT.du=null;return rtDuracoesCarrega()}}).catch(()=>{})}}}catch(e){}
  RT.props={};if(AJ.d)rtPrepara(AJ.d,AJ.route).then(()=>render())}
 const rtDurDe=v=>{const x=RT.du&&RT.du[normP(v.titulo)];return x?Math.round(x.med):0};
 /* prepara a rota para as estimativas: ponto de partida, matriz de estrada e duração real */
@@ -1781,10 +1789,9 @@ async function rtBasesCarrega(){if(RT.bases.ok||RT.bases._p)return;RT.bases._p=1
  RT.bases.ok=true;RT.bases._p=0;rtBasesAplica();render();if(RT.map)rtDesenha(true)}
 function rtBasesAplica(){if(AJ.d)rtPrepara(AJ.d,AJ.route).then(()=>render());RT.props={};RT.res=null}
 function rtBTit(r){return r.equipe==='enfermagem'?'Base da enfermagem':'Casa de '+rtNome(r)}
-function rtBasesMapa(pts){const rs=rtRotas();const ic=(e,t)=>L.divIcon({className:'',html:`<div class="rtbase ${t}">${e}</div>`,iconSize:[34,34],iconAnchor:[17,17]});
- const vistos=new Set();
+function rtBasesMapa(pts){const rs=rtRotas();const vistos=new Set();
  rs.forEach(r=>{if(RT.sel!==r.id)return;const d=rtDepDe(r.id);if(!d)return;const ch=d.tipo==='base'?'enf':rtBp(r);if(vistos.has(ch))return;vistos.add(ch);
-  L.marker([d.lat,d.lng],{zIndexOffset:700,icon:ic(d.tipo==='base'?'🏢':'🏠',d.tipo)}).bindTooltip(`<b>${esc(rtBTit(r))}</b><br>${esc(d.txt||'')}<br><small>Ponto de saída e de volta desta rota</small>`).addTo(RT.lay);
+  L.marker([d.lat,d.lng],{zIndexOffset:700,icon:rtPinIcon(d.tipo)}).bindTooltip(`<b>${esc(rtBTit(r))}</b><br>${esc(d.txt||'')}<br><small>Ponto de saída e de volta desta rota</small>`).addTo(RT.lay);
   if(RT.sel===r.id){pts.push([d.lat,d.lng]);const VL=(AJ.d&&AJ.route===r.id?AJ.ord.map(o=>ajV(o.id)):r.visitas).filter(x=>x&&isFinite(x.lat)&&+x.lat),pend=VL.filter(x=>!x.feita);
    if(pend.length&&!VL.some(x=>x.feita)){const cor=rtCor(r.id),a=pend[0],z=pend[pend.length-1];
     L.polyline([[d.lat,d.lng],[+a.lat,+a.lng]],{color:cor,weight:2.5,opacity:.8,dashArray:'2 7'}).bindTooltip('Saída').addTo(RT.lay);
