@@ -378,7 +378,7 @@ const STN={pendente:'Pendente',questionada:'Aguardando justificativa',aprovada:'
 const LOGI=()=>S.perfil!=='adm_medico'&&S.perfil!=='adm_enfermagem';
 /* administrativo médico / de enfermagem: só a própria equipe (o banco também trava) */
 const AREA=()=>S.perfil==='adm_enfermagem'?'enfermagem':S.perfil==='adm_medico'?'medica':null;
-const ADM_TABS=()=>S.perfil==='adm_medico'?['sol','jan','env','can','evo','fro']:['sol','jan','env','can','fro'];
+const ADM_TABS=()=>S.perfil==='adm_medico'?['sol','jan','env','can','fro']:['sol','jan','env','can','fro'];
 const podeTab=t=>LOGI()||ADM_TABS().includes(t);
 const perfilNome=p=>p==='adm_medico'?'Administrativo médico':p==='adm_enfermagem'?'Administrativo de enfermagem':'Logística';
 const S={clOc:(()=>{try{return localStorage.getItem('lg-clocc')==='1'}catch(e){return false}})(),token:null,nome:'',perfil:'logistica',itens:null,err:'',busy:false,f:{st:'',esp:'',dia:''},open:{},draft:{},at:0,tab:'sol'};
@@ -405,7 +405,7 @@ const hm=t=>t?new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',
 const jan=r=>r.tipo==='horario_fixo'?(r.horario_de||'?')+' – '+(r.horario_ate||'?'):r.tipo==='nao_antes'?'a partir de '+(r.horario_de||'?'):'';
 function sair(msg){if(EMBED){S.token=null;S.itens=null;avisaPainel({tipo:'central-sair',msg:msg||''});render();return}S.trocar=false;PIN_TMP='';try{if(S.token)rpc('eq_sair',{p_token:S.token}).catch(()=>{});sessionStorage.removeItem('lg-token');sessionStorage.removeItem('lg-nome');sessionStorage.removeItem('lg-perfil')}catch(e){}S.token=null;S.perfil='logistica';S.itens=null;S.err=msg||'';render()}
 async function carregar(sil){if(!S.token||S.trocar)return;
- if(!LOGI()){try{const r=await rpc('eq_check',{p_token:S.token});if(!r.ok)return sair('Sua sessão expirou. Entre de novo.');S.nome=r.nome;S.perfil=r.perfil||'adm_medico';try{sessionStorage.setItem('lg-perfil',S.perfil)}catch(x){}if(LOGI())return carregar(sil);if(!podeTab(S.tab))S.tab=ADM_TABS()[0];if(S.tab==='fro'&&!F.d)carregarFrota();if(S.tab==='evo'&&!V.d)carregarEvoC();if(S.tab==='env'&&!E.db)carregarEnv(false);if(S.tab==='jan'&&JN.itens===null)carregarJan(true);if(!K.d||S.tab==='can')carregarCanal(true);carregarConf(true);render()}catch(e){}return}
+ if(!LOGI()){try{const r=await rpc('eq_check',{p_token:S.token});if(!r.ok)return sair('Sua sessão expirou. Entre de novo.');S.nome=r.nome;S.perfil=r.perfil||'adm_medico';try{sessionStorage.setItem('lg-perfil',S.perfil)}catch(x){}if(LOGI())return carregar(sil);if(!podeTab(S.tab))S.tab=ADM_TABS()[0];if(S.tab==='fro'&&!F.d)carregarFrota();if(S.tab==='env'&&!E.db)carregarEnv(false);if(S.tab==='jan'&&JN.itens===null)carregarJan(true);if(!K.d||S.tab==='can')carregarCanal(true);carregarConf(true);render()}catch(e){}return}
  try{const r=await rpc('eq_solicitacoes',{p_token:S.token});if(!r.ok){if(r.erro==='sessao')return sair('Sua sessão expirou. Entre de novo.');throw new Error(r.erro)}
   S.nome=r.nome;S.itens=r.itens||[];S.lists=r.lists||null;S.err='';S.at=Date.now();render()}catch(e){if(!sil){S.err=e.message;render()}}}
 
@@ -718,7 +718,7 @@ async function carregarMot(sil){if(!S.token||!LOGI())return;if(!sil&&!M.d){M.bus
  M.busy=false;if(!(isMot()&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.cbox,.cform,.conv form')))render();else{const t=document.querySelector('[data-grp=fro]');if(t)t.innerHTML='Frota'+grpBadge('fro')}}
 const isMot=()=>/^mot/.test(S.tab);
 /* Menus: 4 grupos + ⚙. Cada grupo tem sub-abas; S.tab continua sendo a sub-aba ativa */
-const GRP=[['ped','Pedidos',[['sol','Solicitações']]],['rot','Rotas',[['aju','Roteador'],['env','Envio de rotas'],['jan','Janelas dos pacientes'],['loc','Localizações'],['evo','Evoluções']]],['fro','Frota',[['fro','Ao vivo'],['motf','Plantões e ocorrências'],['man','Manutenção'],['motc','Ticket Log e pedágios']]],['conv','Conversas',[['can','Canal com a Logística'],['motv','Conversas das rotas']]],['cfg','⚙',[['cad','Equipe e profissionais'],['mota','Acesso dos motoristas']]]];
+const GRP=[['ped','Pedidos',[['sol','Solicitações']]],['rot','Rotas',[['aju','Roteador'],['env','Envio de rotas'],['jan','Janelas dos pacientes'],['loc','Localizações']]],['fro','Frota',[['fro','Ao vivo'],['motf','Plantões e ocorrências'],['man','Manutenção'],['motc','Ticket Log e pedágios']]],['conv','Conversas',[['can','Canal com a Logística'],['motv','Conversas das rotas']]],['cfg','⚙',[['cad','Equipe e profissionais'],['mota','Acesso dos motoristas']]]];
 const grpDe=t=>(GRP.find(g=>g[2].some(x=>x[0]===t))||GRP[0])[0];
 const SUBULT={};try{Object.assign(SUBULT,JSON.parse(localStorage.getItem('lg-sub')||'{}'))}catch(e){}
 function grpBadge(g){if(g==='ped'){const n=LOGI()?(S.itens||[]).filter(r=>r.status==='pendente').length:cfPend().length;return n?`<b>${n}</b>`:''}
@@ -2005,8 +2005,7 @@ function render(){
  if(S.tab==='cad'){app.innerHTML=h+renderCad()+'</main>';return}
  if(S.tab==='can'){const fo=document.activeElement&&document.activeElement.id;app.innerHTML=h+renderCanal()+'</main>';const m=document.querySelector('.kms');if(m)m.scrollTop=m.scrollHeight;if(fo){const n=document.getElementById(fo);if(n&&(n.tagName==='TEXTAREA'||n.tagName==='INPUT')){n.focus();try{n.setSelectionRange(n.value.length,n.value.length)}catch(x){}}}return}
  if(isMot()){app.innerHTML=h+renderMot(S.tab)+'</main>';document.querySelectorAll('.conv .cm').forEach(x=>x.scrollTop=x.scrollHeight);document.querySelectorAll('[data-cvd]').forEach(i=>i.oninput=()=>{M.draft[i.dataset.cvd]=i.value});const q=$('#mq');if(q)q.oninput=()=>{M.q=q.value;const p=q.selectionStart;render();const n=$('#mq');n.focus();n.setSelectionRange(p,p)};return}
- if(S.tab==='evo'){app.innerHTML=h+renderEvoC()+'</main>';return}
- if(S.tab==='fro'){app.innerHTML=h+renderFrota()+'</main>';desenhaFrota();return}
+  if(S.tab==='fro'){app.innerHTML=h+renderFrota()+'</main>';desenhaFrota();return}
  if(!LOGI()&&S.tab==='sol'){app.innerHTML=h+renderConf()+'</main>';return}
  h+=solVsw();
  if(S.solv==='hist'){h+=renderHist();app.innerHTML=h+'</main>';const q=$('#hq');if(q)q.oninput=()=>{H.q=q.value;const p=q.selectionStart;render();const n=$('#hq');n.focus();n.setSelectionRange(p,p)};const pd=$('#hdias');if(pd)pd.onchange=()=>{H.dias=+pd.value;H.d=null;carregarHist()};return}
@@ -2040,7 +2039,7 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='fpin')return;e.pr
  if(!pn){S.err='Digite o novo PIN.';render();return}if(pn!==pn2){S.err='Os dois PINs não são iguais.';render();return}
  S.busy=true;S.err='';render();try{const r=await rpc('eq_trocar_pin',{p_token:S.token,p_atual:PIN_TMP,p_novo:pn});S.busy=false;
   if(!r.ok){if(r.erro==='sessao')return sair('Sua sessão expirou. Entre de novo com o PIN provisório.');S.err=r.erro;render();return}
-  S.trocar=false;PIN_TMP='';toast('PIN criado. Use ele nas próximas vezes.');render();carregar();if(S.tab==='env')carregarEnv(true);if(S.tab==='cad')carregarCad();if(S.tab==='evo')carregarEvoC();if(S.tab==='fro')carregarFrota()}catch(x){S.busy=false;S.err=x.message;render()}});
+  S.trocar=false;PIN_TMP='';toast('PIN criado. Use ele nas próximas vezes.');render();carregar();if(S.tab==='env')carregarEnv(true);if(S.tab==='cad')carregarCad();if(S.tab==='fro')carregarFrota()}catch(x){S.busy=false;S.err=x.message;render()}});
 document.addEventListener('submit',async e=>{if(e.target.id!=='flog')return;e.preventDefault();const cel=$('#cel').value,pin=$('#pin').value;if(!cel||!pin){S.err='Preencha o celular e o PIN.';render();return}
  S.busy=true;S.err='';render();try{const r=await rpc('eq_login',{p_celular:cel,p_pin:pin});S.busy=false;if(!r.ok){S.err=r.erro;render();$('#cel').value=cel;return}
   S.token=r.token;S.nome=r.nome;S.perfil=r.perfil||'logistica';try{sessionStorage.setItem('lg-token',r.token);sessionStorage.setItem('lg-nome',r.nome);sessionStorage.setItem('lg-perfil',S.perfil);marcaUso()}catch(x){}if(r.trocar_pin){S.trocar=true;PIN_TMP=pin;render();return}render();carregar()}catch(x){S.busy=false;S.err=x.message;render()}});
@@ -2050,7 +2049,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  try{
   if(d.a==='sair'){sair();return}
   if(d.a==='atualizar'){await carregar();toast('Atualizado.');return}
-  if(d.tab){if(!LOGI()&&!podeTab(d.tab))return;S.cfgAb=false;if(d.tab==='fro'&&S.tab!=='fro'){F.volta=S.tab;F.fit=false}S.tab=d.tab;SUBULT[grpDe(d.tab)]=d.tab;try{localStorage.setItem('lg-sub',JSON.stringify(SUBULT))}catch(x){}try{localStorage.setItem('lg-tab',d.tab)}catch(x){}render();if(d.tab==='env'&&E.sr===null)carregarEnv(true);if(d.tab==='cad')carregarCad(C.d!==null);if(/^mot/.test(d.tab))carregarMot(M.d!==null);if(d.tab==='evo'&&V.d===null)carregarEvoC();if(d.tab==='fro')carregarFrota(F.d!==null);if(d.tab==='can')carregarCanal();if(d.tab==='jan')carregarJan(JN.itens!==null);if(d.tab==='man'){carregarMan(MN.itens!==null);carregarMot(M.d!==null)}return}
+  if(d.tab){if(!LOGI()&&!podeTab(d.tab))return;S.cfgAb=false;if(d.tab==='fro'&&S.tab!=='fro'){F.volta=S.tab;F.fit=false}S.tab=d.tab;SUBULT[grpDe(d.tab)]=d.tab;try{localStorage.setItem('lg-sub',JSON.stringify(SUBULT))}catch(x){}try{localStorage.setItem('lg-tab',d.tab)}catch(x){}render();if(d.tab==='env'&&E.sr===null)carregarEnv(true);if(d.tab==='cad')carregarCad(C.d!==null);if(/^mot/.test(d.tab))carregarMot(M.d!==null);if(d.tab==='fro')carregarFrota(F.d!==null);if(d.tab==='can')carregarCanal();if(d.tab==='jan')carregarJan(JN.itens!==null);if(d.tab==='man'){carregarMan(MN.itens!==null);carregarMot(M.d!==null)}return}
   if(d.ced){C.ed=C.ed===d.ced?null:d.ced;C.pin=null;render();const i=document.querySelector(`[data-csave="${d.ced}"] input`);if(i)i.focus();return}
   if(d.cpin){C.pin=C.pin===d.cpin?null:d.cpin;C.ed=null;render();const i=document.querySelector(`[data-cpinok="${d.cpin}"] input`);if(i){i.focus();i.select()}return}
   if(d.cx!==undefined){C.ed=null;C.pin=null;render();return}
@@ -2106,10 +2105,10 @@ function mostraNovidades(){try{if(localStorage.getItem(NOV_ID))return}catch(e){r
  const d=document.createElement('div');d.id='novov';d.innerHTML=`<div class="arov"></div><div class="armod" role="dialog" aria-label="Novidades da Central"><div class="armh"><b>✨ Novidades da Central</b></div><p class="armt">Mudanças desta semana. Leia com atenção — vale para toda a equipe.</p><ul class="novl">${it.map(x=>`<li><span>${x[0]}</span><div><b>${x[1]}</b><small>${x[2]}</small></div></li>`).join('')}</ul><div class="arbt" style="margin-top:12px"><button class="btn wine sm" type="button" id="novok">Entendi</button></div></div>`;
  document.body.appendChild(d);try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(e){}
  d.querySelector('#novok').onclick=()=>{try{localStorage.setItem(NOV_ID,'1')}catch(e){}d.remove()}}
-function iniciarCarga(){if(!S.token)return;setTimeout(mostraNovidades,800);carregar();if(LOGI()){if(pushSupC()&&!PUSHC_ok){PUSHC_ok=true;pushChecarC()}carregarMot(S.tab!=='mot');carregarCanal(S.tab!=='can')}if(S.tab==='env')carregarEnv(true);if(S.tab==='cad')carregarCad();if(S.tab==='evo')carregarEvoC();if(S.tab==='fro')carregarFrota();if(S.tab==='jan')carregarJan();if(S.tab==='man')carregarMan();if(LOGI())carregarLoc(true)}
+function iniciarCarga(){if(!S.token)return;setTimeout(mostraNovidades,800);carregar();if(LOGI()){if(pushSupC()&&!PUSHC_ok){PUSHC_ok=true;pushChecarC()}carregarMot(S.tab!=='mot');carregarCanal(S.tab!=='can')}if(S.tab==='env')carregarEnv(true);if(S.tab==='cad')carregarCad();if(S.tab==='fro')carregarFrota();if(S.tab==='jan')carregarJan();if(S.tab==='man')carregarMan();if(LOGI())carregarLoc(true)}
 if(EMBED){addEventListener('message',e=>{if(e.origin!==PAINEL_ORIGEM||!e.data||e.data.tipo!=='central-login')return;const d=e.data;if(!/^[a-f0-9]{20,}$/.test(String(d.token||'')))return;
   const novo=S.token!==d.token;S.token=d.token;S.nome=d.nome||'';S.perfil='logistica';S.trocar=false;try{sessionStorage.setItem('lg-token',S.token);sessionStorage.setItem('lg-nome',S.nome);sessionStorage.setItem('lg-perfil','logistica');sessionStorage.setItem('lg-ult',String(Date.now()))}catch(x){}
-  if(d.tab&&['sol','env','aju','fro','evo','mot','motf','man','motc','motv','mota','cad','can','jan'].includes(d.tab)){S.tab=d.tab==='mot'?'motf':d.tab}if(novo){render();iniciarCarga()}else render()});
+  if(d.tab&&['sol','env','aju','fro','mot','motf','man','motc','motv','mota','cad','can','jan'].includes(d.tab)){S.tab=d.tab==='mot'?'motf':d.tab}if(novo){render();iniciarCarga()}else render()});
  avisaPainel({tipo:'central-pronto'})}
 render();iniciarCarga();
 setInterval(()=>{if(S.token&&!S.trocar&&S.tab==='fro'&&!document.hidden&&Date.now()-F.at>55e3)carregarFrota(true)},15000);
