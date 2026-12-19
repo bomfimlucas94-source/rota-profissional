@@ -1,0 +1,244 @@
+// Teste prático da API do SimpliRoute (Implantação) — função TEMPORÁRIA, remover depois do teste.
+// Só responde a sessão válida da Central (eq_check) com perfil "logistica".
+// O token do SimpliRoute fica no cofre do banco (sr_token_servico) e só é lido aqui dentro.
+// Trava extra: só roda se o secret TESTE_SIMPLIROUTE_ATIVO = "1" estiver definido no Supabase.
+// Cada escrita exige confirmação digitada e só mexe em dados fictícios "TESTE — APAGAR", em dia futuro vazio.
+// acoes: "leituras" | "criar_rota" | "criar_visita" | "conferir_visita" | "encaixar" | "conferir_rota" | "limpar"
+const SR = "https://api.simpliroute.com";
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const out = (b: unknown) => new Response(JSON.stringify(b, null, 2), { headers: { ...CORS, "Content-Type": "application/json" } });
+const URL_ = Deno.env.get("SUPABASE_URL")!, ANON = Deno.env.get("SUPABASE_ANON_KEY")!, SRV = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+async function rpc(fn: string, args: unknown, key: string) {
+  const r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+  if (!r.ok) return null;
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
+}
+
+// Remove qualquer campo sensível da evidência devolvida (token nunca sai daqui).
+function limpa(x: any): any {
+  if (Array.isArray(x)) return x.map(limpa);
+  if (x && typeof x === "object") {
+    const o: any = {};
+    for (const [k, v] of Object.entries(x)) if (!/token|authorization|password|senha|secret/i.test(k)) o[k] = limpa(v);
+    return o;
+  }
+  return x;
+}
+const lista = (j: any) => Array.isArray(j) ? j : (j?.results || []);
+const norm = (s: unknown) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const hojeSP = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+const somaDias = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+function dataValida(d: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const h = hojeSP();
+  return d > h && d <= somaDias(h, 60); // sempre futuro, no máximo 60 dias
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  try {
+    if (Deno.env.get("TESTE_SIMPLIROUTE_ATIVO") !== "1")
+      return out({ ok: false, erro: "Função de teste desligada. Defina o secret TESTE_SIMPLIROUTE_ATIVO=1 no Supabase para ligar (e apague depois do teste)." });
+    const body = await req.json().catch(() => ({}));
+    const { token, acao } = body;
+    if (!token || !acao) return out({ ok: false, erro: "Pedido inválido." });
+    const ck = await rpc("eq_check", { p_token: token }, ANON);
+    if (!ck?.ok) return out({ ok: false, erro: "sessao" });
+    if ((ck.perfil || "logistica") !== "logistica") return out({ ok: false, erro: "Só o perfil Logística pode rodar o teste." });
+
+    const tk = await rpc("sr_token_servico", {}, SRV);
+    if (!tk) return out({ ok: false, erro: "Não consegui acessar o SimpliRoute (cofre)." });
+    const H = { Authorization: "Token " + tk, "Content-Type": "application/json" };
+    const chama = async (metodo: string, caminho: string, corpo?: unknown) => {
+      const r = await fetch(SR + caminho, { method: metodo, headers: H, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+      const t = await r.text();
+      let j: any = null; try { j = t ? JSON.parse(t) : null; } catch { j = { texto: t.slice(0, 500) }; }
+      return { status: r.status, ok: r.ok, corpo: limpa(j) };
+    };
+    const rotasDoDia = async (d: string) => lista((await chama("GET", `/v1/routes/routes/?planned_date=${d}`)).corpo);
+
+    // ---------- Passo 0: leituras ----------
+    if (acao === "leituras") {
+      const [conta, skills, motoristas, veiculos] = await Promise.all([
+        chama("GET", "/v1/accounts/me/"), chama("GET", "/v1/routes/skills/"),
+        chama("GET", "/v1/accounts/drivers/"), chama("GET", "/v1/routes/vehicles/"),
+      ]);
+      const sk = lista(skills.corpo), mot = lista(motoristas.corpo), vei = lista(veiculos.corpo);
+      const dirceu = mot.filter((m: any) => norm(m.name).includes("dirceu")).map((m: any) => ({ id: m.id, nome: m.name, is_driver: m.is_driver }));
+      const leonardo = sk.filter((s: any) => norm(s.name || s.title).includes("leonardo") && norm(s.name || s.title).includes("vasques"))
+        .map((s: any) => ({ id: s.id, nome: s.name || s.title }));
+      // Dia futuro vazio: o informado, ou o primeiro sem rotas entre +3 e +30 dias.
+      let dia = String(body.data || ""), rotasDia: any[] = [];
+      if (dia) {
+        if (!dataValida(dia)) return out({ ok: false, erro: "Data precisa ser futura (amanhã até +60 dias)." });
+        rotasDia = await rotasDoDia(dia);
+      } else {
+        for (let i = 3; i <= 30 && !dia; i++) {
+          const d = somaDias(hojeSP(), i);
+          const r = await rotasDoDia(d);
+          if (r.length === 0) { dia = d; rotasDia = r; }
+        }
+        if (!dia) return out({ ok: false, erro: "Não achei dia vazio nos próximos 30 dias. Informe uma data." });
+      }
+      return out({
+        ok: true, passo: 0, dia_de_teste: dia, rotas_no_dia: rotasDia.length,
+        conta_status: conta.status, conta: conta.ok ? { id: conta.corpo?.id, nome: conta.corpo?.name || conta.corpo?.company_name } : conta.corpo,
+        dirceu, skill_dr_leonardo_vasques: leonardo,
+        veiculos_com_partida: vei.filter((v: any) => !v.deleted && v.location_start_latitude).slice(0, 15)
+          .map((v: any) => ({ id: v.id, nome: v.name, placa: v.license_plate })),
+        proximo: "Confira Dirceu, a skill e o dia vazio. Depois: acao=criar_rota com confirmacao='CRIAR ROTA TESTE'.",
+      });
+    }
+
+    // ---------- Passo 1: rota de teste (plano novo, 3 visitas fictícias) ----------
+    if (acao === "criar_rota") {
+      if (body.confirmacao !== "CRIAR ROTA TESTE") return out({ ok: false, erro: "Confirmação incorreta. Nada foi criado." });
+      const dia = String(body.data || "");
+      if (!dataValida(dia)) return out({ ok: false, erro: "Data precisa ser futura (amanhã até +60 dias)." });
+      const existentes = await rotasDoDia(dia);
+      if (existentes.length > 0) return out({ ok: false, erro: `O dia ${dia} já tem ${existentes.length} rota(s). Escolha um dia vazio.` });
+      const motorista = Number(body.motorista_id), veiculo = Number(body.veiculo_id), skill = Number(body.skill_id);
+      if (!motorista || !veiculo || !skill) return out({ ok: false, erro: "Informe motorista_id, veiculo_id e skill_id (do passo 0)." });
+      const vei = lista((await chama("GET", "/v1/routes/vehicles/")).corpo).find((v: any) => Number(v.id) === veiculo);
+      if (!vei?.location_start_latitude) return out({ ok: false, erro: "Veículo sem endereço de partida cadastrado; escolha outro." });
+      const lat = Number(vei.location_start_latitude), lng = Number(vei.location_start_longitude), end = String(vei.location_start_address || "Base Solar (teste)");
+      const ficticia = (n: number, hora: string) => ({
+        title: `TESTE — APAGAR — visita fictícia ${n}`, address: end, latitude: lat, longitude: lng,
+        order: n, load: 0, window_start: "08:00:00", window_end: "18:00:00", duration: "00:30:00",
+        contact_name: "Paciente Fictício de Teste", contact_phone: "+55 21 90000-0000",
+        reference: `IW-TESTE-ROTA-${n}`, notes: "TESTE de integração — apagar. Não atender.",
+        skills_required: [skill], planned_date: dia, estimated_time_arrival: hora, request_status: "created",
+      });
+      const plano = {
+        name: `TESTE — APAGAR — plano ${dia}`, start_date: dia, end_date: dia,
+        routes: [{
+          driver: String(motorista), vehicle: String(veiculo), planned_date: dia,
+          total_distance: "0", total_duration: "03:00:00", total_load: 0, total_load_percentage: 0,
+          total_load_2: 0, total_load_2_percentage: 0, total_load_3: 0, total_load_3_percentage: 0,
+          estimated_time_start: "08:00:00", estimated_time_end: "18:00:00", request_status: "created", comment: null,
+          location_start_address: end, location_start_latitude: lat, location_start_longitude: lng,
+          location_end_address: end, location_end_latitude: lat, location_end_longitude: lng,
+          visits: [ficticia(1, "09:00"), ficticia(2, "11:00"), ficticia(3, "13:00")],
+        }],
+      };
+      const r = await chama("POST", "/v1/plans/create-plan/", plano);
+      if (!r.ok) return out({ ok: false, passo: 1, status: r.status, erro: "SimpliRoute recusou o plano de teste.", evidencia: r.corpo });
+      const rotas = await rotasDoDia(dia);
+      const rota = rotas[0] || {};
+      const visitas = lista((await chama("GET", `/v1/routes/visits/paginated/?planned_date=${dia}&page_size=50`)).corpo)
+        .filter((v: any) => String(v.title || "").startsWith("TESTE"))
+        .map((v: any) => ({ id: v.id, titulo: v.title, ordem: v.order, rota: v.route, eta: v.estimated_time_arrival }));
+      return out({ ok: true, passo: 1, plano_id: r.corpo?.id, rota_id: rota.id, visitas_da_rota: visitas,
+        proximo: "Anote rota_id e os IDs das visitas. Depois: acao=criar_visita com confirmacao='CRIAR VISITA TESTE'." });
+    }
+
+    // ---------- Passo 2: visita avulsa de teste ----------
+    if (acao === "criar_visita") {
+      if (body.confirmacao !== "CRIAR VISITA TESTE") return out({ ok: false, erro: "Confirmação incorreta. Nada foi criado." });
+      const dia = String(body.data || ""), skill = Number(body.skill_id);
+      if (!dataValida(dia) || !skill) return out({ ok: false, erro: "Informe data futura e skill_id (do passo 0)." });
+      const corpo: any = {
+        title: "TESTE — APAGAR — Avaliação fictícia",
+        address: "Av. das Américas, 1000, Barra da Tijuca, Rio de Janeiro, RJ",
+        latitude: -22.999, longitude: -43.365, planned_date: dia,
+        window_start: "09:00:00", window_end: "12:00:00", window_start_2: null, window_end_2: null,
+        duration: "00:30:00", contact_name: "Paciente Fictício de Teste", contact_phone: "+55 21 90000-0000",
+        reference: "IW-TESTE-0001",
+        notes: "TESTE de integração — apagar. Médico responsável: Dr. Fictício. Convênio: Bradesco. Local: Hospital. Tipo: Avaliação.",
+        skills_required: [skill], visit_type: "avaliacao", priority_level: 3,
+      };
+      let r = await chama("POST", "/v1/routes/visits/", corpo);
+      let variacao = null;
+      if (!r.ok) { // uma correção documentada: visit_type pode não ser gravável na criação
+        const semTipo = { ...corpo }; delete semTipo.visit_type;
+        const r2 = await chama("POST", "/v1/routes/visits/", semTipo);
+        variacao = { motivo: "primeira tentativa recusada; repetido sem visit_type", status_primeira: r.status, evidencia_primeira: r.corpo };
+        r = r2;
+      }
+      if (!r.ok) return out({ ok: false, passo: 2, status: r.status, erro: "SimpliRoute recusou a visita avulsa.", evidencia: r.corpo, variacao });
+      const criada = Array.isArray(r.corpo) ? r.corpo[0] : r.corpo;
+      return out({ ok: true, passo: 2, visita_id: criada?.id, variacao, evidencia: criada,
+        proximo: "Depois: acao=conferir_visita com visita_id." });
+    }
+
+    const visitaId = Number(body.visita_id);
+    const lerVisita = async () => chama("GET", `/v1/routes/visits/${visitaId}/`);
+    const ehTeste = (v: any) => String(v?.title || "").startsWith("TESTE — APAGAR");
+
+    // ---------- Passo 3: conferir o que gravou ----------
+    if (acao === "conferir_visita") {
+      if (!visitaId) return out({ ok: false, erro: "Informe visita_id." });
+      const r = await lerVisita();
+      if (!r.ok) return out({ ok: false, passo: 3, status: r.status, evidencia: r.corpo });
+      const v = r.corpo;
+      const campos = ["title","address","latitude","longitude","planned_date","window_start","window_end","window_start_2","window_end_2",
+        "duration","contact_name","contact_phone","reference","notes","skills_required","tags","visit_type","priority","priority_level","route","order","estimated_time_arrival"];
+      const gravado: any = {}; for (const c of campos) gravado[c] = v[c] ?? null;
+      return out({ ok: true, passo: 3, gravado, proximo: "Depois: acao=encaixar com visita_id, rota_id e confirmacao='ENCAIXAR TESTE'." });
+    }
+
+    // ---------- Passo 4: encaixar na rota existente (a hipótese) ----------
+    if (acao === "encaixar") {
+      if (body.confirmacao !== "ENCAIXAR TESTE") return out({ ok: false, erro: "Confirmação incorreta. Nada foi alterado." });
+      const rotaId = body.rota_id;
+      if (!visitaId || !rotaId) return out({ ok: false, erro: "Informe visita_id e rota_id." });
+      const antes = await lerVisita();
+      if (!antes.ok || !ehTeste(antes.corpo)) return out({ ok: false, erro: "Visita não é a de teste. Encaixe cancelado." });
+      let r = await chama("PATCH", `/v1/routes/visits/${visitaId}/`, { route: rotaId, order: 2, estimated_time_arrival: "10:00:00" });
+      let variacao = null;
+      if (!r.ok) { // uma variação documentada: campo route_id
+        const r2 = await chama("PATCH", `/v1/routes/visits/${visitaId}/`, { route_id: rotaId, order: 2, estimated_time_arrival: "10:00:00" });
+        variacao = { motivo: "PATCH com route recusado; tentado route_id", status_primeira: r.status, evidencia_primeira: r.corpo };
+        r = r2;
+      }
+      const depois = await lerVisita();
+      return out({ ok: r.ok, passo: 4, status: r.status, variacao,
+        rota_antes: antes.corpo?.route ?? null, rota_depois: depois.corpo?.route ?? null,
+        ordem_depois: depois.corpo?.order ?? null, eta_depois: depois.corpo?.estimated_time_arrival ?? null,
+        evidencia: r.corpo, proximo: "Depois: acao=conferir_rota com data e rota_id; no fim, acao=limpar." });
+    }
+
+    // ---------- Passo 5: conferir a rota ----------
+    if (acao === "conferir_rota") {
+      const dia = String(body.data || "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return out({ ok: false, erro: "Informe data." });
+      const visitas = lista((await chama("GET", `/v1/routes/visits/paginated/?planned_date=${dia}&page_size=50`)).corpo)
+        .map((v: any) => ({ id: v.id, titulo: v.title, ordem: v.order, rota: v.route, eta: v.estimated_time_arrival, janela: [v.window_start, v.window_end] }))
+        .sort((a: any, b: any) => (a.ordem ?? 99) - (b.ordem ?? 99));
+      return out({ ok: true, passo: 5, visitas_no_dia: visitas,
+        proximo: "Confira a ordem e os horários. Depois: acao=limpar com confirmacao='APAGAR TESTE'." });
+    }
+
+    // ---------- Passo 6: limpeza ----------
+    if (acao === "limpar") {
+      if (body.confirmacao !== "APAGAR TESTE") return out({ ok: false, erro: "Confirmação incorreta. Nada foi apagado." });
+      const ids: number[] = [...new Set([visitaId, ...(Array.isArray(body.visitas_ids) ? body.visitas_ids.map(Number) : [])].filter(Boolean))];
+      const resultado: any[] = [];
+      for (const id of ids) {
+        const v = await chama("GET", `/v1/routes/visits/${id}/`);
+        if (!v.ok) { resultado.push({ id, apagada: false, motivo: "não encontrada (" + v.status + ")" }); continue; }
+        if (!ehTeste(v.corpo)) { resultado.push({ id, apagada: false, motivo: "título não é de teste — não apaguei" }); continue; }
+        const d = await chama("DELETE", `/v1/routes/visits/${id}/`);
+        resultado.push({ id, apagada: d.ok, status: d.status });
+      }
+      let rota: any = null;
+      if (body.rota_id) {
+        const d = await chama("DELETE", `/v1/routes/routes/${body.rota_id}/`);
+        rota = { rota_id: body.rota_id, apagada: d.ok, status: d.status,
+          aviso: d.ok ? null : "Se a rota de teste sobrar, apague na tela do SimpliRoute." };
+      }
+      return out({ ok: true, passo: 6, visitas: resultado, rota,
+        proximo: "Limpeza feita. Apague o secret TESTE_SIMPLIROUTE_ATIVO e remova esta função no Supabase." });
+    }
+
+    return out({ ok: false, erro: "Ação desconhecida." });
+  } catch (e) {
+    return out({ ok: false, erro: "Erro: " + (e as Error).message });
+  }
+});

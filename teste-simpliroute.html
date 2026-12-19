@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teste API SimpliRoute — Implantação</title>
+<style>body{font-family:system-ui,sans-serif;margin:16px;max-width:860px}button{display:block;width:100%;padding:14px;margin:8px 0;font-size:16px;border-radius:10px;border:1px solid #8f1d2b;background:#fff;color:#5f0040}button:active{background:#f7e8ee}pre{background:#111;color:#d7ffd7;padding:12px;border-radius:10px;white-space:pre-wrap;word-break:break-word;max-height:55vh;overflow:auto}input{width:100%;padding:10px;margin:4px 0 10px;box-sizing:border-box}.aviso{background:#fff6e3;border:1px solid #c9a24a;padding:10px;border-radius:10px}</style></head>
+<body>
+<h2>Teste da API do SimpliRoute</h2>
+<p class="aviso">Página temporária de teste. Entre primeiro na Central <b>neste mesmo endereço</b> (preview) para a sessão valer aqui.
+Só dados fictícios “TESTE — APAGAR”, em dia futuro vazio. Faça os passos em ordem e confira a resposta de cada um antes do próximo.</p>
+<label>Data do teste (vazio = a função acha um dia vazio)<input id="data" type="date"></label>
+<label>Motorista ID (Dirceu, do passo 0)<input id="motorista" inputmode="numeric"></label>
+<label>Veículo ID (do passo 0)<input id="veiculo" inputmode="numeric"></label>
+<label>Skill ID (Dr. Leonardo Vasques, do passo 0)<input id="skill" inputmode="numeric"></label>
+<label>Rota ID (do passo 1)<input id="rota"></label>
+<label>Visita ID (do passo 2)<input id="visita" inputmode="numeric"></label>
+<label>IDs das visitas da rota, separados por vírgula (do passo 1, para limpar)<input id="visitas"></label>
+
+<button onclick="rodar('leituras')">0 · Leituras (não cria nada)</button>
+<button onclick="rodar('criar_rota','CRIAR ROTA TESTE')">1 · Criar rota de teste</button>
+<button onclick="rodar('criar_visita','CRIAR VISITA TESTE')">2 · Criar visita avulsa de teste</button>
+<button onclick="rodar('conferir_visita')">3 · Conferir o que gravou</button>
+<button onclick="rodar('encaixar','ENCAIXAR TESTE')">4 · Encaixar na rota (posição 2)</button>
+<button onclick="rodar('conferir_rota')">5 · Conferir a rota</button>
+<button onclick="rodar('limpar','APAGAR TESTE')">6 · Limpar (apagar o teste)</button>
+<pre id="saida">Respostas aparecem aqui. Copie tudo e mande para o Muse (não tem token aí).</pre>
+<script>
+const KEY = 'sb_publishable_sOPBmFvZMrGj3JvHzxIyYQ_4LsvUbSG'; // chave pública (anon), a mesma da Central
+const SUPA = "https://sizbevhqreaccxrlimup.supabase.co";
+async function rodar(acao, frase) {
+  const saida = document.getElementById('saida');
+  const token = sessionStorage.getItem('lg-token');
+  if (!token) { saida.textContent = 'Sem sessão: abra a Central neste mesmo endereço, entre com seu login e volte para esta página.'; return; }
+  let confirmacao = null;
+  if (frase) {
+    confirmacao = prompt('Para confirmar, digite exatamente: ' + frase);
+    if (confirmacao !== frase) { saida.textContent = 'Cancelado. Nada foi feito.'; return; }
+  }
+  const v = id => document.getElementById(id).value.trim();
+  const corpo = { token, acao, confirmacao, data: v('data') || null,
+    motorista_id: v('motorista') || null, veiculo_id: v('veiculo') || null, skill_id: v('skill') || null,
+    rota_id: v('rota') || null, visita_id: v('visita') || null,
+    visitas_ids: v('visitas') ? v('visitas').split(',').map(x => x.trim()).filter(Boolean) : [] };
+  saida.textContent = 'Rodando ' + acao + '…';
+  try {
+    const r = await fetch(SUPA + '/functions/v1/teste-simpliroute', {
+      method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    const j = await r.json();
+    if (j.dia_de_teste) document.getElementById('data').value = j.dia_de_teste;
+    if (j.dirceu && j.dirceu[0]) document.getElementById('motorista').value = j.dirceu[0].id;
+    if (j.skill_dr_leonardo_vasques && j.skill_dr_leonardo_vasques[0]) document.getElementById('skill').value = j.skill_dr_leonardo_vasques[0].id;
+    if (j.rota_id) document.getElementById('rota').value = j.rota_id;
+    if (j.visita_id) document.getElementById('visita').value = j.visita_id;
+    if (j.visitas_da_rota) document.getElementById('visitas').value = j.visitas_da_rota.map(x => x.id).join(',');
+    saida.textContent = JSON.stringify(j, null, 2);
+  } catch (e) { saida.textContent = 'Falhou: ' + e.message + '\nConfira se a função teste-simpliroute foi publicada no Supabase.'; }
+}
+</script></body></html>
