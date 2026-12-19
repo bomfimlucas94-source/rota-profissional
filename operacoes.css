@@ -1,0 +1,45 @@
+/* Etapa 2 — layout novo da Central + Operações. Só frente; cores/identidade atuais. */
+.opcab{background:#fff;border-bottom:1px solid var(--line);padding:12px 24px 0}
+.opbusca-linha{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.opbusca{display:flex;gap:8px;flex:1 1 320px;max-width:640px}
+.opbusca input{flex:1;min-width:0;font:inherit;font-size:14px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.op-solar-wrap{margin-left:auto;flex:none;display:flex;align-items:center}
+.op-solar{height:27px;width:auto;display:block}
+.opabas{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid var(--line);margin-top:12px}
+.opabas button{all:unset;box-sizing:border-box;cursor:pointer;font-size:16px;font-weight:700;padding:11px 18px;color:var(--muted);border:1px solid transparent;border-bottom:0;border-radius:12px 12px 0 0}
+.opabas button.on{background:var(--bg);color:var(--wine);border-color:var(--line);box-shadow:inset 0 3px 0 var(--sun)}
+.opabas button small{font-size:11px;font-weight:600}
+.opsubs{display:flex;gap:6px;flex-wrap:wrap;padding:12px 0 14px}
+.opsubs button{border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:700;font-size:13px;padding:7px 14px;border-radius:999px;cursor:pointer}
+.opsubs button.on{background:var(--wine);color:#fff;border-color:var(--wine)}
+.op-tela{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px}
+.op-tela h3{margin:0 0 12px;font-size:18px;color:var(--wine)}
+.op-tela-cab{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.op-tela-cab h3{margin:0}
+.op-novo{font-size:16px;padding:14px 26px;border-radius:14px}
+.op-aviso{background:#fff8e6;border:1px solid #ecd49a;color:#6b4a00;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.5;margin:0 0 14px}
+.op-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.op-cartao{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--off)}
+.op-cartao h4{margin:0 0 6px;font-size:14px;color:var(--wine)}
+.op-cartao p{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.op-vazio{text-align:center;color:var(--muted);padding:28px 12px;border:1px dashed var(--line);border-radius:14px;font-size:14px}
+.op-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px;background:#fffaf2}
+.op-form h4{grid-column:1/-1;margin:0;color:var(--wine);font-size:15px}
+.op-form label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.op-form input,.op-form select{font:inherit;font-size:14px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}
+.op-form fieldset{border:1px solid var(--line);border-radius:9px;display:flex;gap:16px;align-items:center}
+.op-nota{font-size:12.5px;color:var(--muted);line-height:1.5}
+.op-form .op-nota{grid-column:1/-1;margin:0}
+.op-ck{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:var(--ink)}
+.op-cad-abas{margin:0 0 14px;border-bottom:2px solid var(--line)}
+.op-cad-abas button{font-size:14px;padding:9px 14px}
+.op-perm{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin:0 0 12px}
+.op-perm h4{margin:0 0 6px;font-size:15px;color:var(--wine)}
+.op-perm .op-nota{margin:0 0 12px}
+.op-perm-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px 18px}
+.op-assinatura{padding:14px 12px 4px}
+.op-solar-branca{height:20px;width:auto;display:block;opacity:.92}
+.op-instalar{width:100%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:10px;padding:9px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;margin:6px 0}
+@media(max-width:900px){.opcab{padding:10px 14px 0}.op-solar{height:20px}.opabas button{flex:1 1 auto;text-align:center;padding:10px 8px;font-size:14px}.op-novo{width:100%}}
+.cllogo .cltag{letter-spacing:.12em}
+@media(max-width:900px){.opabas button{flex:1 1 30%;font-size:13px;padding:10px 4px}}
