@@ -658,12 +658,20 @@ function baixarEvoCSV(){const M=(V.d&&V.d.medicos)||[];const q=v=>{const t=Strin
 
 /* ===== Cadastros (profissionais do Minha Rota e equipe da Central) ===== */
 const C={d:null,busy:false,err:'',ed:null,pin:null,q:''};
+/* PIN provisório aleatório (Etapa 0): gerado uma vez por formulário e guardado em cache
+   para não mudar a cada render; o cache é limpo após o uso (cadRpc) e ao reabrir a
+   redefinição de PIN. 6 dígitos, sem repetição nem sequência, primeiro dígito != 0. */
+let PINP={};
+function pinProv(chave){if(PINP[chave])return PINP[chave];let pin='';
+ do{const a=new Uint32Array(1);crypto.getRandomValues(a);pin=String(100000+(a[0]%900000))}
+ while(/^(\d)\1{5}$/.test(pin)||'0123456789'.includes(pin)||'9876543210'.includes(pin));
+ return PINP[chave]=pin}
 const soDig=t=>String(t||'').replace(/\D/g,'');
 const fmtCel=t=>{const d=soDig(t);return d.length===11?'('+d.slice(0,2)+') '+d.slice(2,3)+' '+d.slice(3,7)+'-'+d.slice(7):d.length===10?'('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6):t};
 async function carregarCad(sil){if(!S.token)return;if(!sil){C.busy=true;render()}
  try{const r=await rpc('eq_cadastros',{p_token:S.token});if(!r.ok){if(r.erro==='sessao')return sair('Sua sessão expirou. Entre de novo.');throw new Error(r.erro)}C.d=r;C.err=''}catch(e){C.err=e.message}
  C.busy=false;render()}
-async function cadRpc(fn,args,ok){const r=await rpc(fn,{p_token:S.token,...args});if(!r.ok){if(r.erro==='sessao')return sair('Sua sessão expirou. Entre de novo.');throw new Error(r.erro||'Não foi possível salvar.')}C.ed=null;C.pin=null;toast(ok);await carregarCad(true)}
+async function cadRpc(fn,args,ok){const r=await rpc(fn,{p_token:S.token,...args});if(!r.ok){if(r.erro==='sessao')return sair('Sua sessão expirou. Entre de novo.');throw new Error(r.erro||'Não foi possível salvar.')}C.ed=null;C.pin=null;PINP={};toast(ok);await carregarCad(true)}
 const PERFIS=[['logistica','Logística'],['adm_medico','Administrativo médico'],['adm_enfermagem','Administrativo de enfermagem']];
 function cadLista(tipo,L){const eu=C.d&&C.d.eu;
  if(!L.length)return '<p class="sub">Ninguém cadastrado ainda.</p>';
@@ -671,7 +679,7 @@ function cadLista(tipo,L){const eu=C.d&&C.d.eu;
   let h=`<div class="crow${p.ativo?'':' off'}"><b>${esc(p.nome)}</b><span class="cel">${esc(fmtCel(p.celular))}</span>${p.especialidade?`<span class="cel">${esc(p.especialidade)}</span>`:''}${p.trocar_pin&&p.ativo?'<span class="bd pendente" title="No próximo acesso a pessoa será obrigada a criar um PIN próprio">PIN provisório</span>':''}${p.bloqueado?'<span class="bd recusada">Bloqueado 15 min</span>':''}${!p.ativo?'<span class="bd">Desativado</span>':''}${tipo==='equipe'?`<span class="bd ${p.perfil&&p.perfil!=='logistica'?'pendente':''}">${p.perfil==='adm_medico'?'Adm. médico':p.perfil==='adm_enfermagem'?'Adm. enfermagem':'Logística'}</span>`:''}${tipo==='equipe'&&p.id===eu?'<span class="bd aplicada">Você</span>':''}<span class="sp"></span>
    <span class="act"><button class="btn ghost sm" type="button" data-ced="${k}">Editar</button>${tipo==='prof'&&p.ativo?`<button class="btn ghost sm" type="button" data-ver="${p.id}" title="Abre o Minha Rota como este médico vê, só leitura">👁 Ver app</button>`:''}${tipo==='motorista'?'':`<button class="btn ghost sm" type="button" data-cpin="${k}">Redefinir PIN</button>`}${tipo==='equipe'&&p.id===eu?'':`<button class="btn ghost sm" type="button" data-cat="${k}">${p.ativo?'Desativar':'Reativar'}</button>`}</span>`;
   if(C.ed===k)h+=`<form class="cbox" data-csave="${k}"><label>Nome<input name="nome" value="${esc(p.nome)}" maxlength="80" required></label><label>Celular<input name="cel" value="${esc(fmtCel(p.celular))}" inputmode="tel" required></label>${tipo==='equipe'&&p.id!==eu?`<label>Acesso<select name="perfil">${PERFIS.map(([k,t])=>`<option value="${k}"${(p.perfil||'logistica')===k?' selected':''}>${t}</option>`).join('')}</select></label>`:''}<button class="btn wine sm" type="submit">Salvar</button><button class="btn ghost sm" type="button" data-cx>Cancelar</button></form>`;
-  if(C.pin===k)h+=`<form class="cbox" data-cpinok="${k}"><label>PIN provisório<input name="pin" value="1234" inputmode="numeric" maxlength="6" pattern="[0-9]{4,6}" required></label><span class="dica">A pessoa sai de todas as sessões e, ao entrar com esse PIN, é obrigada a criar um PIN próprio.</span><button class="btn wine sm" type="submit">Redefinir</button><button class="btn ghost sm" type="button" data-cx>Cancelar</button></form>`;
+  if(C.pin===k)h+=`<form class="cbox" data-cpinok="${k}"><label>PIN provisório<input name="pin" value="${pinProv('pin-'+k)}" inputmode="numeric" maxlength="6" pattern="[0-9]{4,6}" required></label><span class="dica">A pessoa sai de todas as sessões e, ao entrar com esse PIN, é obrigada a criar um PIN próprio.</span><button class="btn wine sm" type="submit">Redefinir</button><button class="btn ghost sm" type="button" data-cx>Cancelar</button></form>`;
   return h+'</div>'}).join('')+'</div>'}
 function renderCad(){
  let h='';if(C.err)h+=`<p class="err" role="alert">${esc(C.err)}</p>`;
@@ -682,7 +690,7 @@ function renderCad(){
  const P=fl(P0),Q=fl(Q0),M=fl(M0);
  const dMed=P.filter(p=>!ehEnf(p)),dEnf=P.filter(ehEnf),dTerc=M.filter(p=>!ehPlaca(p)),dSol=M.filter(ehPlaca);
  const na=L=>L.filter(p=>p.ativo).length;
- const fProf=(esp,t)=>`<form class="cform" data-cprof="1"><input type="hidden" name="esp" value="${esp}"><label>Nome<input class="w" name="nome" maxlength="80" placeholder="Igual ao nome no SimpliRoute" required></label><label>Celular<input name="cel" inputmode="tel" placeholder="(21) 9 0000-0000" required></label><label>PIN provisório<input class="p" name="pin" value="1234" inputmode="numeric" maxlength="6" required></label><button class="btn sun sm" type="submit">${t}</button></form>`;
+ const fProf=(esp,t)=>`<form class="cform" data-cprof="1"><input type="hidden" name="esp" value="${esp}"><label>Nome<input class="w" name="nome" maxlength="80" placeholder="Igual ao nome no SimpliRoute" required></label><label>Celular<input name="cel" inputmode="tel" placeholder="(21) 9 0000-0000" required></label><label>PIN provisório<input class="p" name="pin" value="${pinProv('prof-'+esp)}" inputmode="numeric" maxlength="6" required></label><button class="btn sun sm" type="submit">${t}</button></form>`;
  const fMot=ph=>`<form class="cform" data-cmot="1"><label>Placa ou nome<input class="w" name="nome" maxlength="80" placeholder="${ph}" required></label><label>Celular<input name="cel" inputmode="tel" placeholder="(21) 9 0000-0000" required></label><button class="btn sun sm" type="submit">Cadastrar</button></form>`;
  const sec=(k,tit,tot,corpo,vazio)=>{if(q&&!vazio)return'';const ab=ocAberta('cad',k,!!q);return `<section class="cad"><h3><button type="button" class="acct" data-octg="cad:${k}" aria-expanded="${ab}"><i>${ab?'▾':'▸'}</i> ${tit}</button><span>${tot}</span></h3>${ab?corpo:''}</section>`};
  const CHV=['med','enf','terc','sol','equ'];
@@ -692,7 +700,7 @@ function renderCad(){
  h+=sec('terc','Motorista terceiro',na(dTerc)+' ativos',`<p class="sub">Terceiros: cadastre pelo <b>nome</b>, igual ao do SimpliRoute. No dia da rota, o médico vê no Minha Rota um botão para ligar ou chamar no WhatsApp o motorista dele. Sem cadastro aqui, o app usa o telefone do SimpliRoute.</p>${fMot('Nome do terceiro, igual ao SimpliRoute')}${cadLista('motorista',dTerc)}`,dTerc.length);
  h+=sec('sol','Motorista Solar',na(dSol)+' ativos',`<p class="sub">Carros da Solar: cadastre pela <b>placa</b> (ex.: TYD9B55); o app descobre o carro pelo login do motorista no MyGeotab Drive.</p>${fMot('Placa (TYD9B55)')}${cadLista('motorista',dSol)}`,dSol.length);
  h+=sec('equ','Equipe da Central',na(Q)+' ativos',`<p class="sub">Quem está aqui entra nesta Central com celular e PIN. <b>Logística</b>: acesso completo. <b>Administrativo médico</b>: janelas da visita médica (cadastra e altera), rotas enviadas aos médicos (quem viu e confirmou), conversas com os médicos, Frota ao vivo e Evoluções. <b>Administrativo de enfermagem</b>: o mesmo do lado da enfermagem (janelas, rotas enviadas e conversas com a equipe de enfermagem) e a Frota ao vivo.</p>
-  <form class="cform" id="cnovo-equipe"><label>Nome<input class="w" name="nome" maxlength="80" required></label><label>Celular<input name="cel" inputmode="tel" placeholder="(21) 9 0000-0000" required></label><label>Acesso<select name="perfil">${PERFIS.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></label><label>PIN provisório<input class="p" name="pin" value="1234" inputmode="numeric" maxlength="6" required></label><button class="btn sun sm" type="submit">Cadastrar</button></form>
+  <form class="cform" id="cnovo-equipe"><label>Nome<input class="w" name="nome" maxlength="80" required></label><label>Celular<input name="cel" inputmode="tel" placeholder="(21) 9 0000-0000" required></label><label>Acesso<select name="perfil">${PERFIS.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></label><label>PIN provisório<input class="p" name="pin" value="${pinProv('equipe')}" inputmode="numeric" maxlength="6" required></label><button class="btn sun sm" type="submit">Cadastrar</button></form>
   ${cadLista('equipe',Q)}`,Q.length);
  if(q&&!dMed.length&&!dEnf.length&&!dTerc.length&&!dSol.length&&!Q.length)h+='<p class="empty">Ninguém encontrado com essa pesquisa.</p>';
  h+=`<p class="dica">Todo cadastro novo e todo PIN redefinido é provisório: no primeiro acesso a pessoa é obrigada a criar um PIN próprio (sem 1111, 1234 e parecidos). Após 5 tentativas erradas o acesso fica bloqueado por 15 minutos; redefinir o PIN desbloqueia na hora.</p>`;
@@ -1340,7 +1348,7 @@ function rtPedeGeo(vs){const k=rtChave(vs);if(RT.geo[k]!==undefined||RT.fila.inc
 async function rtFila(){if(RT.buscando)return;RT.buscando=true;
  while(RT.fila.length){const k=RT.fila.shift();if(RT.geo[k]!==undefined)continue;
   try{const q=k.split(';').map(p=>{const [la,lo]=p.split(',');return lo+','+la}).join(';');
-   const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+q+'?overview=full&geometries=geojson',{cache:'force-cache'}).then(x=>x.ok?x.json():null);
+   const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+q+'?overview=full&geometries=geojson').then(x=>x.ok?x.json():null);
    RT.geo[k]=r&&r.routes&&r.routes[0]?r.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]):null}catch(e){RT.geo[k]=null}
   if(S.tab==='aju')rtDesenha(true);await new Promise(ok=>setTimeout(ok,350))}
  RT.buscando=false}
@@ -2067,7 +2075,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.a==='atualizar'){await carregar();toast('Atualizado.');return}
   if(d.tab){if(!LOGI()&&!podeTab(d.tab))return;S.cfgAb=false;if(d.tab==='fro'&&S.tab!=='fro'){F.volta=S.tab;F.fit=false}S.tab=d.tab;SUBULT[grpDe(d.tab)]=d.tab;try{localStorage.setItem('lg-sub',JSON.stringify(SUBULT))}catch(x){}try{localStorage.setItem('lg-tab',d.tab)}catch(x){}render();if(d.tab==='env'&&E.sr===null)carregarEnv(true);if(d.tab==='cad')carregarCad(C.d!==null);if(/^mot/.test(d.tab))carregarMot(M.d!==null);if(d.tab==='fro')carregarFrota(F.d!==null);if(d.tab==='can')carregarCanal();if(d.tab==='jan')carregarJan(JN.itens!==null);if(d.tab==='man'){carregarMan(MN.itens!==null);carregarMot(M.d!==null)}return}
   if(d.ced){C.ed=C.ed===d.ced?null:d.ced;C.pin=null;render();const i=document.querySelector(`[data-csave="${d.ced}"] input`);if(i)i.focus();return}
-  if(d.cpin){C.pin=C.pin===d.cpin?null:d.cpin;C.ed=null;render();const i=document.querySelector(`[data-cpinok="${d.cpin}"] input`);if(i){i.focus();i.select()}return}
+  if(d.cpin){delete PINP['pin-'+d.cpin];C.pin=C.pin===d.cpin?null:d.cpin;C.ed=null;render();const i=document.querySelector(`[data-cpinok="${d.cpin}"] input`);if(i){i.focus();i.select()}return}
   if(d.cx!==undefined){C.ed=null;C.pin=null;render();return}
   if(d.cat){const {tipo,id,p}=cadAchar(d.cat);b.disabled=true;await cadRpc('eq_cad_ativo',{p_tipo:tipo,p_id:id,p_ativo:!p.ativo},p.nome+(p.ativo?' desativado. As sessões dele foram encerradas.':' reativado.'));return}
   if(d.mnovo){M.ed=M.ed==='novo'?null:'novo';M.pin=null;render();const i=document.querySelector('[data-msave=novo] input');if(i)i.focus();return}

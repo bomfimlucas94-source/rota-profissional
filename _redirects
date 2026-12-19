@@ -1,3 +1,10 @@
+# Etapa 0 de segurança: arquivos internos do repo não são servidos.
+# Nenhum HTML/JS referencia esses caminhos localmente (conferido por grep).
+# "Claude outputs" vai como %20: no _redirects os campos são separados por
+# espaço, então o espaço literal quebraria a regra; %20 é a forma esperada.
+/supabase/* /404.html 404
+/scripts/* /404.html 404
+/Claude%20outputs/* /404.html 404
 /logistica.html /central 301
 /logistica /central 301
 /Central /central 301
