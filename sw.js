@@ -22,7 +22,11 @@ self.addEventListener('push', e => {
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Minha Rota', {
     body: d.body || 'Você tem uma atualização na sua rota.', icon: ICONE, badge: ICONE,
-    tag: d.tag || 'minha-rota', renotify: true, data: { url: d.url || './' }
+    tag: d.tag || 'minha-rota', renotify: true,
+    // Etapa 3: o aviso (popup + confirmação de visualização) viaja junto
+    data: { url: d.url || './', aviso: d.aviso_id ? { id: d.aviso_id, tipo: d.tipo || 'aviso',
+      tipoRotulo: d.tipo_rotulo || '', titulo: d.title || '', paciente: d.paciente || '',
+      texto: d.body || '', url: d.url || '' } : null }
   }));
 });
 self.addEventListener('notificationclick', e => {
@@ -31,9 +35,9 @@ self.addEventListener('notificationclick', e => {
   const pag = new URL(alvo).pathname;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
     // primeiro a mesma página (Central ou app do profissional); o app do profissional aceita qualquer janela do Minha Rota
-    for (const w of ws) { if (new URL(w.url).pathname === pag) { w.postMessage({ tipo: 'rota-nova', url: alvo }); return w.focus(); } }
+    for (const w of ws) { if (new URL(w.url).pathname === pag) { w.postMessage({ tipo: 'rota-nova', url: alvo, aviso: e.notification.data && e.notification.data.aviso }); return w.focus(); } }
     // app do profissional (index) aceita qualquer janela do Minha Rota que não seja a Central nem o app do motorista
-    if (!/(central|motorista)\.html$/.test(pag)) for (const w of ws) { if (w.url.startsWith(self.registration.scope) && !/(central|motorista)\.html/.test(w.url)) { w.postMessage({ tipo: 'rota-nova', url: alvo }); return w.focus(); } }
+    if (!/(central|motorista)\.html$/.test(pag)) for (const w of ws) { if (w.url.startsWith(self.registration.scope) && !/(central|motorista)\.html/.test(w.url)) { w.postMessage({ tipo: 'rota-nova', url: alvo, aviso: e.notification.data && e.notification.data.aviso }); return w.focus(); } }
     return self.clients.openWindow(alvo);
   }));
 });

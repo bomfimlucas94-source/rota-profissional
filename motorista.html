@@ -743,5 +743,7 @@ const VER_OK=new Set(['verlib','amrec','rotarec','recarregar','letra','logout','
 document.addEventListener('click',e=>{if(!S.leitura)return;const b=e.target.closest&&e.target.closest('[data-a]');if(!b||VER_OK.has(b.dataset.a))return;e.preventDefault();e.stopImmediatePropagation();toast('Visualização da Logística: aqui só dá para ver.')},true);
 document.addEventListener('submit',e=>{if(!S.leitura)return;e.preventDefault();e.stopImmediatePropagation();toast('Visualização da Logística: aqui só dá para ver.')},true);
 </script>
+<script src="etapa3/integracao.js"></script>
+<script src="etapa3/popup.js"></script>
 </body>
 </html>
