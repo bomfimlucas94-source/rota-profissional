@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Implantação · Central de Operações — Portal Logística</title>
+<!-- minharota · Etapa 4 (preview em branch, sem produção).
+     Módulo próprio da Implantação, integrável depois ao menu Operações
+     da Central (etapa 2). Dados fictícios neste preview; persistência
+     real depende das tabelas de supabase/sql/etapa4-implantacao.sql
+     (arquivo não executado) e da integração testada. -->
+<style>
+:root{--wine:#5f0040;--wine-d:#3a0026;--sun:#fbb040;--bg:#f7f5f1;--surface:#fff;--ink:#2b0a1f;
+--muted:#6d5d64;--line:#e4ddd6;--ok:#1d6b3a;--ok-bg:#dff3e5;--pend:#7a4300;--pend-bg:#fff0d6;
+--bad:#8f1d2b;--bad-bg:#fbe2e5;--info-bg:#f3e2ee}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--wine-d);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline}
+header .portal{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--sun);font-weight:700}
+header h1{margin:0;font-size:22px}header .solar{margin-left:auto;font-weight:700}
+.preview{background:var(--pend-bg);color:var(--pend);padding:10px 20px;font-size:14px;border-bottom:1px solid var(--line)}
+main{max-width:1080px;margin:0 auto;padding:18px 16px 48px}
+.topo{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h2{color:var(--wine);margin:26px 0 6px;font-size:20px}.sub{color:var(--muted);margin:0 0 14px;font-size:14px}
+.btn{appearance:none;border:1px solid var(--wine);background:var(--surface);color:var(--wine);border-radius:10px;
+padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer;min-height:44px}
+.btn.prim{background:var(--wine);color:#fff}.btn.enviar{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.rec{border-color:var(--bad);color:var(--bad)}.btn.novo{font-size:17px;padding:14px 22px;background:var(--sun);border-color:var(--sun);color:var(--wine-d)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.card.p0{border:2px solid var(--bad)}
+.card b.nome{font-size:17px}.linha{color:var(--muted);font-size:14px;margin-top:4px}
+.pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;margin:2px 4px 2px 0}
+.p-rec{background:var(--bad-bg);color:var(--bad)}.p-pend{background:var(--pend-bg);color:var(--pend)}
+.p-ok{background:var(--ok-bg);color:var(--ok)}.p-info{background:var(--info-bg);color:var(--wine)}
+.tag{font-weight:800}.tag.avaliacao{color:var(--wine)}.tag.admissao{color:var(--ok)}.tag.ambas{color:#b25e00}
+.sugestao{background:#faf2e6;border:1px dashed #d8c6b4;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px}
+.erro{background:var(--bad-bg);color:var(--bad);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px;font-weight:600}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.nota{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:top}
+th{background:var(--info-bg);color:var(--wine)}
+.vazio{color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:16px}
+.modal-fundo{position:fixed;inset:0;background:rgba(43,10,31,.55);display:flex;align-items:flex-start;justify-content:center;padding:18px;overflow:auto;z-index:20}
+.modal{background:var(--surface);border-radius:16px;max-width:640px;width:100%;padding:20px}
+.modal h2{margin-top:0}.oculto{display:none!important}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{font-size:13px;font-weight:700;color:var(--wine);display:block}
+input,select,textarea{width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit}
+.radio{display:flex;gap:16px;margin-top:6px}.radio label{font-weight:400;color:var(--ink);font-size:15px}
+.radio input{width:auto}
+@media(max-width:640px){.formgrid{grid-template-columns:1fr}table,thead,tbody,tr,th,td{display:block}
+thead{display:none}td{border-bottom:none;padding:6px 12px}tr{border-bottom:1px solid var(--line);padding:8px 0}}
+</style>
+</head>
+<body>
+<header>
+  <div><div class="portal">Portal Logística</div><h1>Central de Operações</h1></div>
+  <div class="solar">Solar Cuidados</div>
+</header>
+<div class="preview"><b>Preview da etapa 4 — Implantação.</b> Dados fictícios, guardados só neste aparelho.
+Nenhuma visita real é criada: o botão de criação usa a camada de integração isolada, ainda não configurada,
+e falha com o erro visível mantendo o cartão na fila. Nada aqui vai para produção sem o “pode subir”.</div>
+<main>
+  <div class="topo">
+    <div><h2 style="margin-top:0">Operações · Implantação · Pedidos</h2>
+    <p class="sub">Cartões de nova visita na fila da Logística, por prioridade. Aprovar não cria nada:
+    a visita só nasce no botão “Criar visita no SimpliRoute”, dentro da rota escolhida.</p></div>
+    <button type="button" class="btn novo" id="btn-novo">＋ Novo pedido</button>
+  </div>
+  <div id="fila-pedidos"></div>
+
+  <h2>Aprovadas aguardando envio</h2>
+  <p class="sub">Aprovado/alinhado pela Logística, ainda sem criação. Só sai daqui com resposta real da integração;
+  erro mantém o item na fila, com o erro visível.</p>
+  <div id="fila-aprovadas"></div>
+
+  <h2>Solicitações dos avaliadores</h2>
+  <p class="sub">Retirada da rota em duas etapas: aprovar não exclui nada; a exclusão só acontece no envio.
+  Recusa sempre com motivo, que volta no aplicativo do avaliador.</p>
+  <div id="fila-solicitacoes"></div>
+
+  <h2>Remarcadas para amanhã</h2>
+  <p class="sub">Fila só da Implantação: visitas remarcadas para outro dia entram na roteirização de amanhã
+  com o horário combinado com a família.</p>
+  <div id="fila-remarcadas"></div>
+
+  <h2>Confirmações de visualização</h2>
+  <p class="sub">Popup de nova visita/mudança confirmado no “entendi” pelo avaliador, com o horário do clique.</p>
+  <div id="fila-confirmacoes"></div>
+
+  <p class="nota" style="margin-top:28px">Comprovantes de pedágio/estacionamento não ficam guardados na Central:
+  o avaliador anexa direto na visita. Sem checklist clínico nem parecer — decisão de admissão não passa por aqui.
+  <button type="button" class="btn" id="btn-reset" style="min-height:36px;padding:6px 12px">Restaurar dados fictícios do preview</button></p>
+</main>
+
+<div class="modal-fundo oculto" id="modal-fundo" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+  <div class="modal">
+    <h2 id="modal-titulo">Novo pedido · Implantação</h2>
+    <p class="sub">Formulário padrão do administrativo da implantação. Ao enviar, o pedido chega para a Logística
+    como cartão de nova visita, já com a prioridade calculada e sugestão de rota pelo endereço.</p>
+    <form id="form-pedido">
+      <div class="formgrid">
+        <label>Nome do paciente<input id="f-paciente" autocomplete="off" placeholder="Nome completo"></label>
+        <label>ID do IW<input id="f-iw" autocomplete="off" placeholder="Ex.: 1007"></label>
+        <label style="grid-column:1/-1">Endereço do hospital ou da casa<input id="f-endereco" autocomplete="off" placeholder="Rua, número, bairro"></label>
+        <label>Telefone da família<input id="f-telefone" autocomplete="off" placeholder="(21) 9 0000-0000"></label>
+        <label>Médico responsável<input id="f-medico" autocomplete="off" placeholder="Nome do médico"></label>
+        <label>Tipo de visita<select id="f-tipo"><option>Avaliação</option><option>Admissão</option><option>Avaliação + Admissão</option></select></label>
+        <label>Convênio<select id="f-convenio"><option>Bradesco</option><option>Amil</option><option>Casse</option><option>Outros (a definir)</option></select></label>
+        <div><label>Local da avaliação</label>
+          <div class="radio">
+            <label><input type="checkbox" id="f-hospital" checked> Hospital</label>
+            <label><input type="checkbox" id="f-residencia"> Residência (casa)</label>
+          </div>
+          <p class="nota">Marcação Hospital × Residência aparece para o enfermeiro avaliador e ajuda a definir a prioridade máxima.</p>
+        </div>
+      </div>
+      <p class="nota"><b>Prioridades (para cumprir os SLAs):</b> prioridade zero é avaliação Bradesco em hospital, em até 4 horas,
+      na frente de tudo. Depois avaliação, sempre na frente das demais. Depois avaliação + admissão. Por último admissão —
+      uma avaliação nova pode passar na frente de uma admissão. Avaliação em residência tem prazo maior (valor a definir).</p>
+      <div class="erro oculto" id="form-erros"></div>
+      <div class="acoes">
+        <button type="button" class="btn" id="btn-cancelar">Cancelar</button>
+        <button type="submit" class="btn prim">Enviar pedido · subir cartão para a Logística</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="implantacao-core.js"></script>
+<script src="implantacao-integracao.js"></script>
+<script>
+"use strict";
+var C = window.ImplantacaoCore;
+var CHAVE = "minharota-etapa4-implantacao-preview-v1";
+
+function minutosAtras(m){ return new Date(Date.now() - m*60000).toISOString(); }
+function seed(){
+  return {
+    pedidos: [
+      {id:3,paciente:"Antônio Ferreira (fictício)",iw:"1010",endereco:"Hospital Exemplo · Barra da Tijuca",telefone:"(21) 9 9000-1010",medico:"Dr. Responsável Exemplo",tipo:"Avaliação",convenio:"Bradesco",local:"Hospital",criadoEm:minutosAtras(190),estado:"aguardando"},
+      {id:1,paciente:"Maria de Lourdes Silva (fictícia)",iw:"1005",endereco:"Hospital Santa Casa (fictício) · Centro",telefone:"(21) 9 9000-1005",medico:"Dr. Responsável Exemplo",tipo:"Avaliação",convenio:"Amil",local:"Hospital",criadoEm:minutosAtras(60),estado:"aguardando"},
+      {id:2,paciente:"José Carlos Mendes (fictício)",iw:"1001",endereco:"Casa do paciente · Taquara",telefone:"(21) 9 9000-1001",medico:"Dra. Responsável Exemplo",tipo:"Avaliação + Admissão",convenio:"Casse",local:"Residência",criadoEm:minutosAtras(90),estado:"aprovado",rotaId:"rota-carla",nota:"Encaixe aprovado/alinhado pela Logística. Nada criado ainda: aguardando o botão de criação na rota escolhida."},
+      {id:4,paciente:"Rosa Almeida (fictícia)",iw:"1012",endereco:"Casa da paciente · Jacarepaguá",telefone:"(21) 9 9000-1012",medico:"Dra. Responsável Exemplo",tipo:"Admissão",convenio:"Outros (a definir)",local:"Residência",criadoEm:minutosAtras(120),estado:"aguardando"}
+    ],
+    rotas: [
+      {id:"rota-carla",avaliador:"Enf. avaliadora Carla Nunes",regioes:["Centro","Barra da Tijuca","Jacarepaguá"],
+       visitas:[{tipo:"Avaliação",convenio:"Amil",local:"Hospital"},{tipo:"Admissão",convenio:"Casse",local:"Residência"}]},
+      {id:"rota-bruno",avaliador:"Enf. avaliador Bruno Sales",regioes:["Taquara","Jacarepaguá"],
+       visitas:[{tipo:"Avaliação + Admissão",convenio:"Bradesco",local:"Residência"}]}
+    ],
+    solicitacoes: [
+      {id:21,avaliador:"Enf. avaliador Bruno Sales",paciente:"Antônio Ferreira (fictício) · IW 1010",tipo:"Avaliação + Admissão",
+       texto:"Solicita retirada do paciente da rota: admissão cancelada pela Operação.",motivo:"Admissão cancelada",
+       estado:"aguardando_aprovacao",idVisita:null}
+    ],
+    remarcadas: [
+      {paciente:"Maria de Lourdes Silva (fictícia) · IW 1005",tipo:"Avaliação",hora:"amanhã, 10:00",motivo:"Família só recebe pela manhã",avaliador:"Enf. avaliadora Carla Nunes",situacao:"Entra na roteirização de amanhã"},
+      {paciente:"José Carlos Mendes (fictício) · IW 1001",tipo:"Avaliação",hora:"amanhã, 15:30",motivo:"Família só consegue receber à tarde",avaliador:"Enf. avaliadora Carla Nunes",situacao:"Aguardando decisão"}
+    ],
+    confirmacoes: [
+      {profissional:"Enf. avaliador Rafael Nunes (fictício)",aviso:"Nova visita adicionada",paciente:"Carlos Alberto Souza (fictício) · IW 1004",enviado:"13:02",confirmado:"13:04"},
+      {profissional:"Enf. avaliadora Carla Nunes",aviso:"Mudança na sua rota",paciente:"Rosa Amélia Duarte (fictícia) · IW 1003",enviado:"13:10",confirmado:""}
+    ],
+    proximoId: 10
+  };
+}
+var estado;
+try { estado = JSON.parse(localStorage.getItem(CHAVE)) || seed(); } catch(e){ estado = seed(); }
+function salvar(){ try{ localStorage.setItem(CHAVE, JSON.stringify(estado)); }catch(e){} }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function classeTag(tipo){ return tipo==="Avaliação"?"avaliacao":tipo==="Admissão"?"admissao":"ambas"; }
+
+function cartao(p){
+  var pr = C.prioridade(p), s = C.sla(p, Date.now());
+  var sug = C.sugerirRota(p, estado.rotas);
+  var estadoPill = {
+    aguardando:'<span class="pill p-pend">Aguardando aprovação da Logística</span>',
+    aprovado:'<span class="pill p-info">Aprovado · aguardando envio</span>',
+    criado:'<span class="pill p-ok">Visita criada no SimpliRoute · no aplicativo do avaliador</span>'
+  }[p.estado] || "";
+  var acoes = "";
+  if (p.estado === "aguardando") {
+    acoes = '<div class="acoes"><button class="btn prim" data-acao="aprovar" data-id="'+p.id+'">Logística: aprovar encaixe sugerido</button>'
+      + '<button class="btn" data-acao="outra-rota" data-id="'+p.id+'">Escolher outra rota</button>'
+      + '<button class="btn rec" data-acao="recusar" data-id="'+p.id+'">Recusar com motivo</button></div>';
+  } else if (p.estado === "aprovado") {
+    acoes = '<div class="acoes"><button class="btn enviar" data-acao="criar" data-id="'+p.id+'">Criar visita no SimpliRoute</button>'
+      + '<span class="nota">Aprovar não criou nada: este botão cria a visita dentro da rota escolhida. '
+      + 'Sem resposta real da integração, o cartão fica aqui com o erro visível.</span></div>';
+  }
+  return '<article class="card'+(pr.n===0?" p0":"")+'"><b class="nome">'+esc(p.paciente)+'</b> '
+    + '<span class="pill '+(pr.n===0?"p-rec":pr.n===1?"p-pend":"p-info")+'">'+esc(pr.tag)+'</span> '+estadoPill
+    + '<span class="pill '+(s.nivel==="estourado"||s.nivel==="perto"?"p-rec":"p-info")+'" data-sla="'+p.id+'">'+esc(s.texto)+'</span>'
+    + '<div class="linha">IW '+esc(p.iw)+' · <span class="tag '+classeTag(p.tipo)+'">'+esc(p.tipo)+'</span>'
+    + ' · Convênio: '+esc(p.convenio)+' · Local: '+(p.local==="Residência"?"Residência (casa)":"Hospital")+'</div>'
+    + '<div class="linha">📍 '+esc(p.endereco)+'</div>'
+    + '<div class="linha">☎ '+esc(p.telefone)+' · Médico responsável: '+esc(p.medico)+'</div>'
+    + (sug ? '<div class="sugestao"><b>Sugestão do sistema:</b> '+esc(p.sugestaoTexto || sug.texto)
+        +' <i>Sugestão apenas — a decisão é da Logística.</i></div>' : '')
+    + (p.nota ? '<div class="linha">'+esc(p.nota)+'</div>' : '')
+    + (p.erroEnvio ? '<div class="erro" role="alert">⚠ '+esc(p.erroEnvio)+'</div>' : '')
+    + acoes + '</article>';
+}
+
+function render(){
+  var aguardando = C.ordenarPedidos(estado.pedidos.filter(function(p){return p.estado==="aguardando";}));
+  var aprovados  = C.ordenarPedidos(estado.pedidos.filter(function(p){return p.estado==="aprovado"||p.estado==="criado";}));
+  document.getElementById("fila-pedidos").innerHTML =
+    aguardando.length ? aguardando.map(cartao).join("") : '<div class="vazio">Nenhum pedido aguardando aprovação.</div>';
+  document.getElementById("fila-aprovadas").innerHTML =
+    aprovados.length ? aprovados.map(cartao).join("") : '<div class="vazio">Nada aprovado aguardando envio.</div>';
+
+  document.getElementById("fila-solicitacoes").innerHTML = estado.solicitacoes.length
+    ? estado.solicitacoes.map(function(s){
+        var pill = {aguardando_aprovacao:'<span class="pill p-pend">Aguardando aprovação</span>',
+          aprovada_aguardando_envio:'<span class="pill p-info">Aprovada · aguardando envio</span>',
+          recusada:'<span class="pill p-rec">Recusada</span>'}[s.estado] || "";
+        var acoes = "";
+        if (s.estado==="aguardando_aprovacao") acoes =
+          '<div class="acoes"><button class="btn prim" data-sol="aprovar" data-id="'+s.id+'">Aprovar retirada</button>'
+          +'<button class="btn rec" data-sol="recusar" data-id="'+s.id+'">Recusar com motivo</button>'
+          +'<span class="nota">Aprovar não exclui nada: a visita continua na rota até o envio.</span></div>';
+        if (s.estado==="aprovada_aguardando_envio") acoes =
+          '<div class="acoes"><button class="btn enviar" data-sol="enviar" data-id="'+s.id+'">Enviar para o SimpliRoute (excluir visita)</button>'
+          +'<span class="nota">Só neste envio a visita sai da rota. Erro mantém a solicitação nesta fila.</span></div>';
+        return '<article class="card"><b class="nome">'+esc(s.paciente)+'</b> '
+          +'<span class="tag '+classeTag(s.tipo)+'">'+esc(s.tipo)+'</span> '+pill
+          +'<div class="linha">'+esc(s.avaliador)+' · Motivo: '+esc(s.motivo)+'</div>'
+          +'<div class="linha">'+esc(s.texto)+'</div>'
+          +(s.motivoRecusa?'<div class="linha">Motivo da recusa (voltou no aplicativo): '+esc(s.motivoRecusa)+'</div>':"")
+          +(s.erroEnvio?'<div class="erro" role="alert">⚠ '+esc(s.erroEnvio)+'</div>':"")
+          +acoes+'</article>';
+      }).join("")
+    : '<div class="vazio">Nenhuma solicitação de avaliador pendente.</div>';
+
+  document.getElementById("fila-remarcadas").innerHTML = estado.remarcadas.length
+    ? '<table><thead><tr><th>Paciente</th><th>Tipo</th><th>Horário combinado</th><th>Motivo</th><th>Avaliador</th><th>Situação</th></tr></thead><tbody>'
+      + estado.remarcadas.map(function(r){
+          return '<tr><td><b>'+esc(r.paciente)+'</b></td><td><span class="tag '+classeTag(r.tipo)+'">'+esc(r.tipo)+'</span></td>'
+            +'<td>'+esc(r.hora)+'</td><td>'+esc(r.motivo)+'</td><td>'+esc(r.avaliador)+'</td>'
+            +'<td><span class="pill p-pend">'+esc(r.situacao)+'</span></td></tr>';
+        }).join("") + '</tbody></table>'
+    : '<div class="vazio">Nenhuma visita remarcada para amanhã.</div>';
+
+  document.getElementById("fila-confirmacoes").innerHTML =
+    '<table><thead><tr><th>Profissional</th><th>Aviso</th><th>Paciente</th><th>Enviado</th><th>Confirmação</th></tr></thead><tbody>'
+    + estado.confirmacoes.map(function(c){
+        return '<tr><td>'+esc(c.profissional)+'</td><td>'+esc(c.aviso)+'</td><td>'+esc(c.paciente)+'</td><td>'+esc(c.enviado)+'</td><td>'
+          +(c.confirmado?'<span class="pill p-ok">✓ Confirmado às '+esc(c.confirmado)+'</span>':'<span class="pill p-pend">Aguardando “entendi”</span>')
+          +'</td></tr>';
+      }).join("") + '</tbody></table>';
+  salvar();
+}
+
+/* relógio de SLA vivo (só atualiza os selos, sem redesenhar a tela) */
+setInterval(function(){
+  document.querySelectorAll("[data-sla]").forEach(function(el){
+    var p = estado.pedidos.find(function(x){return String(x.id)===el.dataset.sla;});
+    if (p) el.textContent = C.sla(p, Date.now()).texto;
+  });
+}, 30000);
+
+document.addEventListener("click", function(ev){
+  var b = ev.target.closest("[data-acao],[data-sol]");
+  if (!b) return;
+  if (b.dataset.acao) {
+    var p = estado.pedidos.find(function(x){return String(x.id)===b.dataset.id;});
+    if (!p) return;
+    if (b.dataset.acao==="aprovar") {
+      var sug = C.sugerirRota(p, estado.rotas);
+      if (sug) { p.rotaId = sug.rotaId; p.sugestaoTexto = sug.texto; }
+      C.aprovarPedido(p); render();
+    }
+    if (b.dataset.acao==="outra-rota") {
+      var outras = estado.rotas.filter(function(r){return !p.rotaId || r.id!==p.rotaId;});
+      var sug2 = C.sugerirRota(p, outras.length?outras:estado.rotas);
+      if (sug2) { p.rotaId = sug2.rotaId; p.sugestaoTexto = sug2.texto; }
+      p.nota = "Sugestão trocada a pedido da Logística; aguardando aprovação."; render();
+    }
+    if (b.dataset.acao==="recusar") {
+      var motivo = prompt("Motivo da recusa (volta para o administrativo da implantação):");
+      if (motivo===null) return;
+      try { C.recusarPedido(p, motivo); estado.pedidos = estado.pedidos.filter(function(x){return x!==p;}); render(); }
+      catch(e){ alert(e.message); }
+    }
+    if (b.dataset.acao==="criar") {
+      b.disabled = true; b.textContent = "Criando…";
+      window.IntegracaoSimpliRoute.criarVisita(p, p.rotaId)
+        .then(function(res){ C.registrarCriacao(p, res); render(); })
+        .catch(function(erro){ C.registrarErroEnvio(p, erro); render(); });
+    }
+  }
+  if (b.dataset.sol) {
+    var s = estado.solicitacoes.find(function(x){return String(x.id)===b.dataset.id;});
+    if (!s) return;
+    if (b.dataset.sol==="aprovar") { s.estado="aprovada_aguardando_envio"; s.erroEnvio=null; render(); }
+    if (b.dataset.sol==="recusar") {
+      var m = prompt("Motivo da recusa (volta no aplicativo do avaliador):");
+      if (m===null) return;
+      if (!m.trim()) { alert("Recusa exige motivo."); return; }
+      s.estado="recusada"; s.motivoRecusa=m.trim(); render();
+    }
+    if (b.dataset.sol==="enviar") {
+      b.disabled = true; b.textContent = "Enviando…";
+      window.IntegracaoSimpliRoute.excluirVisita(s.idVisita)
+        .then(function(){ estado.solicitacoes = estado.solicitacoes.filter(function(x){return x!==s;}); render(); })
+        .catch(function(erro){ s.erroEnvio = erro.message; render(); });
+    }
+  }
+});
+
+/* formulário Novo pedido */
+var fundo = document.getElementById("modal-fundo");
+var chkH = document.getElementById("f-hospital"), chkR = document.getElementById("f-residencia");
+chkH.onchange = function(){ if (chkH.checked) chkR.checked=false; else if (!chkR.checked) chkH.checked=true; };
+chkR.onchange = function(){ if (chkR.checked) chkH.checked=false; else if (!chkH.checked) chkR.checked=true; };
+document.getElementById("btn-novo").onclick = function(){
+  fundo.classList.remove("oculto"); document.getElementById("f-paciente").focus();
+};
+document.getElementById("btn-cancelar").onclick = function(){ fundo.classList.add("oculto"); };
+fundo.addEventListener("click", function(e){ if (e.target===fundo) fundo.classList.add("oculto"); });
+document.getElementById("form-pedido").onsubmit = function(ev){
+  ev.preventDefault();
+  var v = function(id){ return document.getElementById(id).value.trim(); };
+  var pedido = {
+    id: estado.proximoId++, paciente: v("f-paciente"), iw: v("f-iw"), endereco: v("f-endereco"),
+    telefone: v("f-telefone"), medico: v("f-medico"),
+    tipo: document.getElementById("f-tipo").value,
+    convenio: document.getElementById("f-convenio").value,
+    local: chkR.checked ? "Residência" : "Hospital",
+    criadoEm: new Date().toISOString(), estado: "aguardando"
+  };
+  var erros = C.validarPedido(pedido);
+  var caixa = document.getElementById("form-erros");
+  if (erros.length) { caixa.textContent = erros.join(" "); caixa.classList.remove("oculto"); return; }
+  caixa.classList.add("oculto");
+  var sug = C.sugerirRota(pedido, estado.rotas);
+  if (sug) { pedido.rotaId = sug.rotaId; pedido.sugestaoTexto = sug.texto; }
+  estado.pedidos.push(pedido);
+  fundo.classList.add("oculto"); ev.target.reset(); chkH.checked = true; chkR.checked = false;
+  render();
+  window.scrollTo({top:0, behavior:"smooth"});
+};
+document.getElementById("btn-reset").onclick = function(){ estado = seed(); render(); };
+render();
+</script>
+</body>
+</html>
