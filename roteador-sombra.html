@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roteador fase 1 — modo sombra (etapa 5, preparação)</title>
+<style>
+ body{font-family:system-ui,sans-serif;margin:0;background:#faf7f5;color:#2b2320}
+ header{background:#5b1220;color:#fff;padding:14px 18px} header h1{margin:0;font-size:19px}
+ .sombra{background:#f59e0b;color:#1c1206;font-weight:700;padding:8px 18px}
+ main{max-width:980px;margin:0 auto;padding:16px;display:grid;gap:14px}
+ section{background:#fff;border:1px solid #e7ded9;border-radius:12px;padding:14px}
+ table{width:100%;border-collapse:collapse;font-size:14px} th,td{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}
+ .alerta{background:#fef2f2;border:1px solid #f3c2c2;border-radius:8px;padding:8px 10px;margin:6px 0}
+ button{background:#8f1d2b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer}
+ button[disabled]{background:#c9beb8;cursor:not-allowed} button.ghost{background:#fff;color:#8f1d2b;border:1px solid #8f1d2b}
+ input,select{padding:8px;border:1px solid #ccc;border-radius:8px} .linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+ small{color:#6b5d57} .ok{color:#1d6b3a;font-weight:700} .bad{color:#b42318;font-weight:700}
+ @media(max-width:640px){table{font-size:12px} th:nth-child(4),td:nth-child(4){display:none}}
+</style></head><body>
+<header><h1>Roteador fase 1 — modo sombra</h1><small style="color:#f3d9de">Etapa 5 (preparação) · otimiza só a ordem dentro do profissional · sem balanceamento · nada sai daqui</small></header>
+<div class="sombra">MODO SOMBRA — dados fictícios de demonstração. Nada é enviado ao SimpliRoute nesta página.</div>
+<main>
+ <section><h2>1. Rota de um profissional (fixture fictícia)</h2>
+  <p><small>Profissional fictício “123|Exemplo da Silva” (skill = o próprio profissional). Saída às
+  <input id="inicio" type="time" value="08:00"> da base fictícia. Matriz por ruas reais (OSRM, como a Central já usa);
+  se o OSRM não responder, estimativa rotulada.</small></p>
+  <div class="linha"><button id="montar">Montar proposta (sombra)</button><span id="fonte"></span></div>
+  <div id="comparativo"></div><div id="alertas"></div><div id="tabela"></div>
+ </section>
+ <section><h2>2. Remover visita (com motivo) e reotimizar</h2>
+  <div class="linha"><select id="remover"></select>
+  <input id="motivo" placeholder="Motivo obrigatório (ex.: paciente internado)" size="38">
+  <button class="ghost" id="btnRemover">Remover e reotimizar</button></div><div id="remMsg"></div>
+ </section>
+ <section><h2>3. Corrigir endereço por busca (sem arrastar pin)</h2>
+  <p><small>Busca com desambiguação, igual ao Roteador atual (Nominatim/Photon): digite rua e número,
+  confira a lista e escolha o ponto certo. Endereço duvidoso bloqueia o envio até resolver.</small></p>
+  <div class="linha"><input id="busca" placeholder="Rua, número, bairro" size="40">
+  <button class="ghost" id="btnBusca">Buscar endereço</button></div><div id="resultados"></div>
+ </section>
+ <section><h2>4. Alocação de motorista (só estrutura, sem gravar)</h2>
+  <div class="linha"><select id="motorista">
+    <option value="">— escolher motorista —</option>
+    <option>Motorista Fictício 1 · placa AAA1A11</option>
+    <option>Motorista Fictício 2 · placa BBB2B22 (folga hoje — bloqueado)</option>
+    <option>Motorista Fictício 3 · placa CCC3C33 (já em outra rota — conflito)</option>
+  </select><span id="alocMsg"><small>Regras desenhadas: conflito de rota e folga bloqueiam; item crítico de inspeção nunca bloqueia o carro.</small></span></div>
+ </section>
+ <section><h2>5. Envio ao SimpliRoute</h2>
+  <p><small>Aprovação ≠ envio: a proposta aprovada espera em “Aprovadas aguardando envio” e só sai no botão próprio,
+  para o que a Central tiver certeza. Nesta branch o envio é um stub desligado — ver
+  <code>docs/etapa5-api-simpliroute.md</code>.</small></p>
+  <button disabled title="Desligado no modo sombra">Enviar para o SimpliRoute (desligado no modo sombra)</button>
+ </section>
+</main>
+<script src="roteador-sombra-core.js"></script>
+<script>
+"use strict";
+var RS = window.RoteadorSombra;
+var base = { lat: -22.895, lng: -43.195 };
+var visitas = [
+  { id: 4, titulo: "Paciente Fictício D", endereco: "Endereço fictício D", lat: -22.80, lng: -43.10, duracaoMin: 30 },
+  { id: 1, titulo: "Paciente Fictício A", endereco: "Endereço fictício A", lat: -22.90, lng: -43.20, duracaoMin: 30 },
+  { id: 5, titulo: "Paciente Fictício E", endereco: "Endereço fictício E", lat: -22.81, lng: -43.11, duracaoMin: 30 },
+  { id: 2, titulo: "Paciente Fictício B", endereco: "Endereço fictício B", lat: -22.91, lng: -43.21, duracaoMin: 30 },
+  { id: 3, titulo: "Paciente Fictício C", endereco: "Endereço fictício C", lat: -22.92, lng: -43.22, duracaoMin: 40, janelaDe: "14:00", janelaAte: "16:00", motivoJanela: "terapia externa pela manhã" },
+  { id: 6, titulo: "Paciente Fictício F", endereco: "Endereço fictício F", lat: -22.82, lng: -43.12, duracaoMin: 30, fixa: true }
+];
+var matriz = null;
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function pontos(){return [base].concat(visitas)}
+async function garantirMatriz(){
+  if (matriz) return matriz;
+  matriz = await RS.matrizOSRM(pontos()) || RS.matrizEstimada(pontos());
+  document.getElementById("fonte").innerHTML = "<small>Matriz: " + esc(matriz.fonte) + "</small>";
+  return matriz;
+}
+function desenha(antes, depois){
+  var c = RS.comparar(antes, depois);
+  document.getElementById("comparativo").innerHTML =
+    "<p><b>Antes × proposta:</b> " + c.kmAntes + " → <b>" + c.kmDepois + " km</b> (" +
+    (c.kmDelta <= 0 ? '<span class="ok">' : '<span class="bad">') + (c.kmDelta > 0 ? "+" : "") + c.kmDelta + " km</span>) · estrada " +
+    c.estradaAntes + " → " + c.estradaDepois + " min · fora da janela " + c.atrasoAntes + " → " + c.atrasoDepois +
+    " min · volta " + c.voltaAntes + " → " + c.voltaDepois + "</p>";
+  document.getElementById("alertas").innerHTML = depois.alertas.map(function(a){
+    return '<div class="alerta">⚠ ' + esc(a) + "</div>"; }).join("");
+  document.getElementById("tabela").innerHTML = "<table><tr><th>#</th><th>Paciente (fictício)</th><th>Chegada</th><th>Janela · motivo</th><th>Espera/atraso</th></tr>" +
+    depois.detalhe.map(function(d){ return "<tr><td>" + d.posicao + "</td><td>" + esc(d.titulo) + "</td><td>" + d.chegada +
+      "</td><td>" + esc(d.janela || "—") + (d.motivoJanela ? " · " + esc(d.motivoJanela) : "") + "</td><td>" +
+      (d.atrasoMin ? '<span class="bad">' + d.atrasoMin + " min fora</span>" : d.esperaMin ? d.esperaMin + " min de espera" : "—") + "</td></tr>"; }).join("") + "</table>";
+  document.getElementById("remover").innerHTML = visitas.map(function(v){
+    return '<option value="' + v.id + '">' + esc(v.titulo) + "</option>"; }).join("");
+}
+async function montar(){
+  var m = await garantirMatriz(), ini = RS.hmParaMin(document.getElementById("inicio").value) || 480;
+  desenha(RS.avaliar(visitas, visitas.map(function(_,i){return i}), m, ini), RS.otimizar(visitas, m, ini));
+}
+document.getElementById("montar").addEventListener("click", montar);
+document.getElementById("btnRemover").addEventListener("click", async function(){
+  var m = await garantirMatriz(), ini = RS.hmParaMin(document.getElementById("inicio").value) || 480;
+  var r = RS.removerEreotimizar(visitas, m, ini, document.getElementById("remover").value,
+    document.getElementById("motivo").value);
+  var msg = document.getElementById("remMsg");
+  if (!r.ok) { msg.innerHTML = '<div class="alerta">' + esc(r.erro) + "</div>"; return; }
+  visitas = r.visitas; matriz = null;
+  msg.innerHTML = "<p>Removida (sombra): <b>" + esc(r.removida.titulo) + "</b> — motivo: " + esc(r.motivo) +
+    ". Nada foi excluído no SimpliRoute; a exclusão real só no envio aprovado.</p>";
+  montar();
+});
+document.getElementById("btnBusca").addEventListener("click", async function(){
+  var q = document.getElementById("busca").value.trim(), box = document.getElementById("resultados");
+  if (q.length < 4) { box.innerHTML = '<div class="alerta">Digite o endereço com rua e número.</div>'; return; }
+  box.innerHTML = "<small>Buscando…</small>";
+  var res = [];
+  try {
+    var u = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=br&viewbox=-43.8,-22.7,-42.9,-23.1&q=" +
+      encodeURIComponent(/rio de janeiro/i.test(q) ? q : q + ", Rio de Janeiro, RJ");
+    var j = await (await fetch(u, { headers: { "Accept-Language": "pt-BR" } })).json();
+    res = (Array.isArray(j) ? j : []).map(function(x){ return { txt: x.display_name, lat: +x.lat, lng: +x.lon }; });
+  } catch (e) { /* cai para a mensagem abaixo */ }
+  box.innerHTML = res.length
+    ? "<p><small>Escolha o ponto certo (desambiguação) — nenhum pin é arrastado:</small></p>" + res.map(function(r, i){
+        return '<div class="linha"><button class="ghost" data-ponto="' + i + '">Usar este</button><span>' + esc(r.txt) +
+          " <small>(" + r.lat.toFixed(5) + ", " + r.lng.toFixed(5) + ")</small></span></div>"; }).join("")
+    : '<div class="alerta">Nenhum ponto encontrado. Confira rua, número e bairro — endereço duvidoso bloqueia o envio.</div>';
+  box.querySelectorAll("[data-ponto]").forEach(function(b){ b.addEventListener("click", function(){
+    var r = res[+b.dataset.ponto];
+    box.innerHTML = "<p>Ponto escolhido (sombra, nada gravado): <b>" + esc(r.txt) + "</b></p>"; }); });
+});
+document.getElementById("motorista").addEventListener("change", function(){
+  var v = this.value, msg = document.getElementById("alocMsg");
+  msg.innerHTML = !v ? "<small>Escolha um motorista fictício para ver a regra.</small>"
+    : /folga/.test(v) ? '<span class="bad">Bloqueado: folga hoje.</span>'
+    : /conflito/.test(v) ? '<span class="bad">Bloqueado: já alocado em outra rota neste horário.</span>'
+    : '<span class="ok">Alocação possível (estrutura; nada gravado).</span>';
+});
+montar();
+</script></body></html>
