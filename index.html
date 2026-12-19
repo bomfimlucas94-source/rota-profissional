@@ -584,5 +584,7 @@ let lgTick=0;setInterval(()=>{if(!S.token||S.trocar||document.hidden)return;lgTi
 setTimeout(()=>{if(S.token&&!S.trocar)contaLog()},2000);
 if(/^#canal/.test(location.hash)&&S.token){S.tela='log';try{history.replaceState(null,'',location.pathname+location.search)}catch(x){}setTimeout(()=>{render();carregaLog()},300)}
 </script>
+<script src="etapa3/integracao.js"></script>
+<script src="etapa3/popup.js"></script>
 </body>
 </html>

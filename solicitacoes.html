@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Central de Operações · Solicitações e Bate rota (Etapa 3)</title>
+<meta name="theme-color" content="#5f0040">
+<style>
+  :root{--vinho:#5f0040;--vinho2:#7a1455;--creme:#faf2e6;--papel:#fffdf8;--tinta:#2b1220;--mut:#6b5560;
+        --linha:#e9d9c8;--ambar:#8a5a00;--ambarbg:#fdf0d7;--verde:#1d6b3a;--verdebg:#e3f2e7;--vermelho:#b4232b;--vermelhobg:#fbe7e8}
+  *{box-sizing:border-box} body{margin:0;background:var(--creme);color:var(--tinta);font:400 16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+  header{background:var(--vinho);color:#fff;padding:14px 16px}
+  header .marca{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+  header h1{margin:2px 0 0;font-size:22px;line-height:1.2}
+  header .sub{opacity:.9;font-size:14px;margin-top:2px}
+  main{max-width:980px;margin:0 auto;padding:14px 14px 60px}
+  .aviso-teste{background:var(--ambarbg);border:1px solid #ecd9a8;color:#5c3d00;border-radius:14px;padding:12px 14px;margin:14px 0;font-size:14.5px}
+  .papeis{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 6px}
+  .papeis span{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+  .chip{border:1.5px solid var(--vinho);background:#fff;color:var(--vinho);border-radius:999px;padding:8px 14px;font:600 14.5px system-ui,sans-serif;cursor:pointer}
+  .chip[aria-pressed="true"]{background:var(--vinho);color:#fff}
+  .abas{display:flex;gap:8px;margin:16px 0 4px;border-bottom:2px solid var(--linha);flex-wrap:wrap}
+  .aba{border:0;background:none;padding:10px 14px;font:700 16px system-ui,sans-serif;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
+  .aba[aria-selected="true"]{color:var(--vinho);border-bottom-color:var(--vinho)}
+  .filas{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+  .fila-chip{border:1.5px solid var(--linha);background:var(--papel);border-radius:999px;padding:8px 13px;font:600 14px system-ui,sans-serif;cursor:pointer;color:var(--tinta)}
+  .fila-chip[aria-pressed="true"]{border-color:var(--vinho);background:#f7e8f1;color:var(--vinho)}
+  .fila-chip b{background:var(--vinho);color:#fff;border-radius:999px;padding:0 8px;margin-left:6px;font-size:13px}
+  h2.dia{font-size:15px;text-transform:uppercase;letter-spacing:.07em;color:var(--ambar);margin:22px 0 4px}
+  h3.prof{font-size:17px;margin:14px 0 8px;color:var(--vinho)}
+  .card{background:var(--papel);border:1px solid var(--linha);border-radius:16px;padding:16px;margin:0 0 12px;box-shadow:0 1px 4px rgba(95,0,64,.06)}
+  .card .topo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+  .paciente{font-weight:800;font-size:17px}
+  .tag{font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 10px;background:#f7e8f1;color:var(--vinho)}
+  .tag.amb{background:var(--ambarbg);color:var(--ambar)} .tag.ver{background:var(--verdebg);color:var(--verde)} .tag.verm{background:var(--vermelhobg);color:var(--vermelho)}
+  .txt{margin:8px 0 4px} .efeito{color:var(--mut);font-size:14.5px;margin:4px 0}
+  .hist{color:var(--mut);font-size:13.5px;margin:8px 0 0;padding-left:18px}
+  .erro{background:var(--vermelhobg);border:1px solid #f0c4c7;color:#7a141c;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14.5px}
+  .okbox{background:var(--verdebg);border:1px solid #bfe0cc;color:#124d28;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14.5px}
+  .acoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+  .btn{border:0;border-radius:12px;padding:12px 18px;font:700 15.5px system-ui,sans-serif;cursor:pointer;background:var(--vinho);color:#fff}
+  .btn:hover{background:var(--vinho2)} .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:#fff;color:var(--vinho);border:1.5px solid var(--vinho)}
+  .btn.recusar{background:#fff;color:var(--vermelho);border:1.5px solid var(--vermelho)}
+  .btn.verde{background:var(--verde)}
+  textarea,input[type=text],select{width:100%;border:1.5px solid var(--linha);border-radius:12px;padding:11px 12px;font:400 15.5px system-ui,sans-serif;background:#fff;margin-top:8px}
+  label{font-size:13.5px;font-weight:700;color:var(--mut);display:block;margin-top:12px}
+  .vazio{color:var(--mut);background:var(--papel);border:1.5px dashed var(--linha);border-radius:16px;padding:26px;text-align:center;margin:14px 0}
+  .barra-envio{position:sticky;bottom:0;background:var(--papel);border:1px solid var(--linha);border-radius:16px;padding:14px;margin:16px 0;box-shadow:0 -4px 18px rgba(95,0,64,.12)}
+  .rota{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--linha);padding:14px 0}
+  .rota:first-of-type{border-top:0}
+  .contador{font-weight:800;color:var(--vinho)}
+  table{width:100%;border-collapse:collapse;background:var(--papel);border:1px solid var(--linha);border-radius:16px;overflow:hidden}
+  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--linha);font-size:14.5px;vertical-align:top}
+  th{background:#f7e8f1;color:var(--vinho);font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+  .sel{display:flex;gap:10px;align-items:flex-start} .sel input{width:22px;height:22px;margin-top:2px;accent-color:var(--vinho)}
+  .rodape{color:var(--mut);font-size:13.5px;margin-top:28px}
+  @media (max-width:640px){ .btn{flex:1} table th:nth-child(3),table td:nth-child(3){display:none} }
+</style>
+</head>
+<body>
+<header>
+  <div class="marca">Portal Logística</div>
+  <h1>Central de Operações</h1>
+  <div class="sub">Solicitações unificadas · Bate rota em lote · Confirmações de visualização</div>
+</header>
+<main id="app" aria-live="polite"></main>
+
+<script src="etapa3/fluxo.js"></script>
+<script src="etapa3/integracao.js"></script>
+<script src="etapa3/popup.js"></script>
+<script>
+'use strict';
+/* Módulo da Etapa 3, integrável à Central nova (etapa 2) como os
+   submenus Solicitações e Bate rota de cada operação. Enquanto o
+   backend das filas não é ligado (SQL em supabase/sql/, não executado),
+   esta tela roda com DADOS DE TESTE guardados neste aparelho, para o
+   Lucas conferir o fluxo no preview. Nenhum envio real acontece:
+   "Enviar para o SimpliRoute" chama etapa3/integracao.js, que sem
+   endpoint configurado falha com segurança e mantém a fila. */
+var CHAVE = 'mr-etapa3-preview-v1';
+var F = window.FluxoEtapa3;
+
+function seed() {
+  return {
+    papel: 'adm_medico', aba: 'solicitacoes', fila: 'aguardando_administrativo',
+    seq: 100,
+    itens: [
+      { id: 1, dia: 'Hoje', equipe: 'medica', profissional: 'Dra. Exemplo Um', paciente: 'Paciente Exemplo A', tipo: 'Mudar horário', txt: 'Paciente só consegue receber depois das 14h (terapia externa pela manhã).', efeito: 'Aprovando e enviando, a janela entra com o motivo mapeado e a ordem é recalculada.', fila: 'aguardando_administrativo', hist: ['Pedido criado no app do profissional.'], erroEnvio: '', tentativas: 0 },
+      { id: 2, dia: 'Hoje', equipe: 'medica', profissional: 'Dr. Exemplo Dois', paciente: 'Paciente Exemplo B', tipo: 'Prioridade', txt: 'Família pede visita pela manhã, paciente em jejum para coleta.', efeito: 'Aprovando e enviando, a visita sobe na ordem da rota de hoje.', fila: 'aguardando_administrativo', hist: ['Pedido criado no app do profissional.'], erroEnvio: '', tentativas: 0 },
+      { id: 3, dia: 'Hoje', equipe: 'enfermagem', profissional: 'Enf. Exemplo Três', paciente: 'Paciente Exemplo C', tipo: 'Retirar da rota', txt: 'Família avisou que o paciente foi internado.', efeito: 'Aprovando e enviando, a visita sai da rota e o restante é reotimizado.', fila: 'aguardando_administrativo', hist: ['Pedido criado no app do profissional.'], erroEnvio: '', tentativas: 0 },
+      { id: 4, dia: 'Amanhã', equipe: 'medica', profissional: 'Dra. Exemplo Um', paciente: 'Paciente Exemplo D', tipo: 'Mudar horário', txt: 'Condomínio só libera entrada a partir das 10h.', efeito: 'Janela a partir das 10h com motivo mapeado.', fila: 'aguardando_logistica', hist: ['Pedido criado no app do profissional.', 'Pré-aprovado pelo administrativo médico.'], erroEnvio: '', tentativas: 0 },
+      { id: 5, dia: 'Amanhã', equipe: 'enfermagem', profissional: 'Enf. Exemplo Quatro', paciente: 'Paciente Exemplo E', tipo: 'Encaixe', txt: 'Encaixe de curativo para amanhã de manhã.', efeito: 'A visita entra na rota de amanhã.', fila: 'aguardando_envio', hist: ['Pedido criado no app do profissional.', 'Pré-aprovado pelo administrativo de enfermagem.', 'Aprovado pela Logística. Nada foi aplicado ainda.'], erroEnvio: '', tentativas: 0 }
+    ],
+    pacotes: [
+      { id: 'pac-1', dia: 'Amanhã', equipe: 'medica', fase: 'montando', reconferencia: false, rotas: [
+        { id: 'r1', profissional: 'Dra. Exemplo Um', visitas: 8, resultado: '', nota: '', enviadaAoApp: false },
+        { id: 'r2', profissional: 'Dr. Exemplo Dois', visitas: 6, resultado: '', nota: '', enviadaAoApp: false },
+        { id: 'r3', profissional: 'Dra. Exemplo Cinco', visitas: 9, resultado: '', nota: '', enviadaAoApp: false }
+      ] }
+    ],
+    confirmacoes: [
+      { profissional: 'Motorista Exemplo', tipo: 'Nova visita', paciente: 'Paciente Exemplo F', enviado: '08:12', confirmado: '08:14', status: 'confirmado' },
+      { profissional: 'Enf. Exemplo Três', tipo: 'Mudança na rota', paciente: 'Paciente Exemplo C', enviado: '09:03', confirmado: '', status: 'aguardando' }
+    ]
+  };
+}
+var S;
+try { S = JSON.parse(localStorage.getItem(CHAVE)) || seed(); } catch (e) { S = seed(); }
+function salvar() { try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {} }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function agora() { return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }); }
+
+var PAPEIS = [
+  ['adm_medico', 'Administrativo médico'], ['adm_enfermagem', 'Administrativo enfermagem'],
+  ['logistica', 'Logística'], ['profissional', 'Profissional (app)']
+];
+function equipeDoPapel() { return S.papel === 'adm_medico' ? 'medica' : S.papel === 'adm_enfermagem' ? 'enfermagem' : null; }
+function visivel(it) {
+  var eq = equipeDoPapel();
+  if (eq && it.equipe !== eq) return false; /* administrativo só vê a própria equipe */
+  return true;
+}
+function podeDecidir(it) {
+  if (!F.podeAgir(it.fila, S.papel)) return false;
+  var eq = equipeDoPapel();
+  return !eq || it.equipe === eq;
+}
+
+function render() {
+  var h = '';
+  h += '<div class="aviso-teste"><strong>Preview da Etapa 3 — dados de teste neste aparelho.</strong> ' +
+    'Aprovar aqui não aplica nada fora da tela: item aprovado espera em <strong>Aprovadas aguardando envio</strong> e só o botão ' +
+    '<strong>Enviar para o SimpliRoute</strong> tenta enviar. Como a integração real ainda não está ligada (teste da API pendente), ' +
+    'o envio falha com segurança, o item continua na fila e o erro fica visível. ' +
+    '<button type="button" class="chip" data-acao="reset">Recomeçar o teste</button></div>';
+
+  h += '<div class="papeis"><span>Ver como</span>' + PAPEIS.map(function (p) {
+    return '<button type="button" class="chip" data-papel="' + p[0] + '" aria-pressed="' + (S.papel === p[0]) + '">' + p[1] + '</button>';
+  }).join('') + '</div>';
+  h += '<p class="efeito">Permissões de verdade ficam só em <strong>Cadastros</strong> (etapa 2) e travadas no servidor; este seletor é só para conferir o fluxo no preview.</p>';
+
+  h += '<nav class="abas" role="tablist">' +
+    [['solicitacoes', 'Solicitações'], ['bate', 'Bate rota'], ['confirmacoes', 'Confirmações de visualização']].map(function (a) {
+      return '<button type="button" class="aba" role="tab" data-aba="' + a[0] + '" aria-selected="' + (S.aba === a[0]) + '">' + a[1] + '</button>';
+    }).join('') + '</nav>';
+
+  if (S.aba === 'solicitacoes') h += telaSolicitacoes();
+  else if (S.aba === 'bate') h += telaBate();
+  else h += telaConfirmacoes();
+
+  h += '<p class="rodape">Fluxo: profissional pede no app → administrativo da equipe pré-aprova → só o executável chega à Logística → ' +
+    'Logística aprova para a fila de envio → botão Enviar aplica. Recusa sempre com motivo, e o motivo volta no app do profissional.</p>';
+  document.getElementById('app').innerHTML = h;
+  salvar();
+}
+
+function telaSolicitacoes() {
+  var h = '<div class="filas">' + F.FILAS.map(function (fila) {
+    var n = S.itens.filter(function (it) { return it.fila === fila && visivel(it); }).length;
+    return '<button type="button" class="fila-chip" data-fila="' + fila + '" aria-pressed="' + (S.fila === fila) + '">' +
+      esc(F.ROTULO_FILA[fila]) + '<b>' + n + '</b></button>';
+  }).join('') + '</div>';
+
+  if (S.papel === 'profissional') {
+    h += '<section class="card"><div class="paciente">Novo pedido (como no app)</div>' +
+      '<label>Paciente<input type="text" id="np-paciente" placeholder="Nome do paciente"></label>' +
+      '<label>Tipo<select id="np-tipo"><option>Mudar horário</option><option>Prioridade</option><option>Retirar da rota</option><option>Encaixe</option></select></label>' +
+      '<label>O que você precisa?<textarea id="np-txt" rows="2" placeholder="Ex.: paciente só recebe depois das 14h"></textarea></label>' +
+      '<div class="acoes"><button type="button" class="btn" data-acao="novo-pedido">Enviar pedido</button>' +
+      '<button type="button" class="btn ghost" data-acao="simular-popup">Simular popup de nova visita</button></div>' +
+      '<p class="efeito">O pedido cai em <strong>Aguardando administrativo</strong> da sua equipe. Se for recusado, o motivo aparece aqui.</p></section>';
+  }
+
+  var itens = S.itens.filter(function (it) { return it.fila === S.fila && visivel(it); });
+  if (!itens.length) h += '<div class="vazio">Nada nesta fila para o seu papel.</div>';
+  F.agrupar(itens).forEach(function (dia) {
+    h += '<h2 class="dia">' + esc(dia.dia) + '</h2>';
+    dia.profissionais.forEach(function (prof) {
+      h += '<h3 class="prof">' + esc(prof.profissional) + '</h3>';
+      prof.itens.forEach(function (it) { h += cardItem(it); });
+    });
+  });
+
+  if (S.fila === 'aguardando_envio') {
+    var selecionados = itens.filter(function (it) { return it.selecionado; }).length;
+    h += '<div class="barra-envio"><strong>Aprovação ≠ envio.</strong> Nada aqui foi aplicado ainda. ' +
+      'Selecione só o que houver certeza e envie; erro de integração mantém o item nesta fila, com o erro visível.' +
+      '<div class="acoes"><button type="button" class="btn" data-acao="enviar" ' +
+      (S.papel === 'logistica' && selecionados ? '' : 'disabled') + '>Enviar para o SimpliRoute' +
+      (selecionados ? ' (' + selecionados + ')' : '') + '</button>' +
+      (S.papel !== 'logistica' ? '<span class="efeito">Só a Logística envia.</span>' : '') + '</div></div>';
+  }
+  return h;
+}
+
+function cardItem(it) {
+  var h = '<article class="card"><div class="topo"><span class="paciente">' + esc(it.paciente) + '</span>' +
+    '<span class="tag">' + esc(it.tipo) + '</span></div>';
+  if (it.fila === 'aguardando_envio' && S.papel === 'logistica')
+    h += '<label class="sel" style="margin-top:10px"><input type="checkbox" data-selecionar="' + it.id + '"' + (it.selecionado ? ' checked' : '') + '><span>Selecionar para envio</span></label>';
+  h += '<p class="txt">' + esc(it.txt) + '</p><p class="efeito">' + esc(it.efeito) + '</p>';
+  if (it.fila === 'recusada') h += '<div class="erro"><strong>Recusada.</strong> Motivo: ' + esc(it.motivoRecusa || '') + '</div>';
+  if (it.erroEnvio) h += '<div class="erro"><strong>Envio não concluído</strong> (tentativa ' + it.tentativas + '): ' + esc(it.erroEnvio) + '</div>';
+  if (it.fila === 'enviada') h += '<div class="okbox">Enviada e confirmada pela integração.</div>';
+  h += '<ul class="hist">' + it.hist.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+  if (podeDecidir(it) && it.fila !== 'aguardando_envio') {
+    h += '<label>Motivo (obrigatório para recusar — volta no app do profissional)' +
+      '<textarea rows="2" data-motivo="' + it.id + '" placeholder="Ex.: agenda do dia já fechada, remarcar para amanhã"></textarea></label>' +
+      '<div class="acoes"><button type="button" class="btn" data-aprovar="' + it.id + '">' +
+      (it.fila === 'aguardando_administrativo' ? 'Pré-aprovar e mandar à Logística' : 'Aprovar (vai para a fila de envio)') +
+      '</button><button type="button" class="btn recusar" data-recusar="' + it.id + '">Recusar com motivo</button></div>';
+  }
+  return h + '</article>';
+}
+
+function telaBate() {
+  var h = '<p class="efeito">A Logística cria as rotas e manda <strong>o pacote do dia de uma vez</strong>. O administrativo confere rota a rota ' +
+    'contra a agenda do IW, aponta divergência sem corrigir ali, e devolve <strong>tudo de uma vez</strong>. ' +
+    'Rota só vai ao app do profissional depois do OK; divergência volta corrigida em pacote de reconferência.</p>';
+  S.pacotes.forEach(function (pac) {
+    var c = F.conferencia(pac);
+    h += '<section class="card"><div class="topo"><span class="paciente">Pacote de ' + esc(pac.dia) + ' · ' +
+      (pac.equipe === 'medica' ? 'Visita Médica' : 'Enfermagem Visitadora') + (pac.reconferencia ? ' · reconferência' : '') + '</span>' +
+      '<span class="tag ' + (pac.fase === 'devolvido' ? 'ver' : 'amb') + '">' +
+      ({ montando: 'Montando na Logística', conferindo: 'Em conferência', devolvido: 'Conferência devolvida' })[pac.fase] + '</span></div>';
+
+    if (pac.fase === 'montando')
+      h += '<p class="txt">Nenhuma rota vai sozinha: o pacote inteiro sai de uma vez para o bate rota.</p>' +
+        '<div class="acoes"><button type="button" class="btn" data-bate-enviar-pacote="' + pac.id + '" ' +
+        (S.papel === 'logistica' ? '' : 'disabled') + '>Enviar pacote completo para o bate rota (' + c.total + ' rotas)</button>' +
+        (S.papel !== 'logistica' ? '<span class="efeito">Quem envia o pacote é a Logística.</span>' : '') + '</div>';
+
+    if (pac.fase === 'conferindo')
+      h += '<p class="txt">Conferidas <span class="contador">' + c.conferidas + ' de ' + c.total + '</span>. ' +
+        (c.faltam ? 'Faltam ' + c.faltam + ' rota(s): a devolução é única, nada volta uma de cada vez.' : 'Todas conferidas: já pode devolver o pacote inteiro.') + '</p>';
+
+    if (pac.fase === 'devolvido')
+      h += '<p class="txt">A Logística recebeu o pacote inteiro de volta. Rota com OK já pode ir ao app; rota com divergência fica bloqueada até a reconferência.</p>';
+
+    pac.rotas.forEach(function (r) {
+      h += '<div class="rota"><div><strong>' + esc(r.profissional) + '</strong><div class="efeito">' + r.visitas + ' visitas' +
+        (r.divergenciaAnterior ? ' · divergência anterior: ' + esc(r.divergenciaAnterior) : '') + '</div></div><div>';
+      if (r.enviadaAoApp) h += '<span class="tag ver">Enviada ao app</span>';
+      else if (r.resultado === 'ok') h += '<span class="tag ver">OK na conferência</span>';
+      else if (r.resultado === 'divergencia') h += '<span class="tag verm">Divergência: ' + esc(r.nota) + '</span>';
+      else h += '<span class="tag amb">A conferir</span>';
+      h += '</div>';
+      if (pac.fase === 'conferindo' && (S.papel === 'adm_medico' || S.papel === 'adm_enfermagem')) {
+        h += '<div style="flex-basis:100%"><label>Divergência (aponte o problema; quem corrige é a Logística)' +
+          '<input type="text" data-bate-nota="' + pac.id + ':' + r.id + '" placeholder="Ex.: falta a Paciente Exemplo G na rota" value="' + esc(r.nota) + '"></label>' +
+          '<div class="acoes"><button type="button" class="btn verde" data-bate-ok="' + pac.id + ':' + r.id + '">Rota OK</button>' +
+          '<button type="button" class="btn recusar" data-bate-div="' + pac.id + ':' + r.id + '">Apontar divergência</button></div></div>';
+      }
+      if (pac.fase === 'devolvido' && !r.enviadaAoApp) {
+        var pode = F.podeEnviarAoApp(pac, r);
+        h += '<div class="acoes" style="flex-basis:100%"><button type="button" class="btn" data-bate-app="' + pac.id + ':' + r.id + '" ' +
+          (pode && S.papel === 'logistica' ? '' : 'disabled') + '>Enviar rota ao app do profissional</button>' +
+          (!pode ? '<span class="efeito">Bloqueado: rota sem OK não vai ao app.</span>' : '') + '</div>';
+      }
+      h += '</div>';
+    });
+
+    if (pac.fase === 'conferindo')
+      h += '<div class="acoes"><button type="button" class="btn" data-bate-devolver="' + pac.id + '" ' +
+        (c.podeDevolver && (S.papel === 'adm_medico' || S.papel === 'adm_enfermagem') ? '' : 'disabled') +
+        '>Devolver conferência completa</button>' +
+        (!c.podeDevolver ? '<span class="efeito">Só libera com todas as rotas conferidas.</span>' : '') + '</div>';
+
+    if (pac.fase === 'devolvido' && pac.rotas.some(function (r) { return r.resultado === 'divergencia'; }))
+      h += '<div class="acoes"><button type="button" class="btn ghost" data-bate-reconferir="' + pac.id + '" ' +
+        (S.papel === 'logistica' ? '' : 'disabled') + '>Corrigir e mandar pacote de reconferência</button></div>';
+    h += '</section>';
+  });
+  return h;
+}
+
+function telaConfirmacoes() {
+  var h = '<p class="efeito">Quando um aviso chega no app (popup, com push se o app estiver fechado), o profissional toca em ' +
+    '<strong>Entendi</strong> e a hora real do clique fica registrada aqui — é assim que a Logística sabe quem ainda precisa ser cobrado.</p>' +
+    '<div class="acoes" style="margin-bottom:14px"><button type="button" class="btn ghost" data-acao="simular-popup">Simular popup de nova visita</button></div>';
+  if (!S.confirmacoes.length) return h + '<div class="vazio">Nenhum aviso enviado ainda.</div>';
+  h += '<table><thead><tr><th>Profissional</th><th>Aviso</th><th>Paciente</th><th>Enviado</th><th>Confirmado</th><th>Situação</th></tr></thead><tbody>' +
+    S.confirmacoes.map(function (c) {
+      return '<tr><td>' + esc(c.profissional) + '</td><td>' + esc(c.tipo) + '</td><td>' + esc(c.paciente) + '</td><td>' + esc(c.enviado) +
+        '</td><td>' + (c.confirmado ? esc(c.confirmado) : '—') + '</td><td>' +
+        (c.status === 'confirmado' ? '<span class="tag ver">Confirmado</span>' : '<span class="tag amb">Aguardando confirmação</span>') +
+        '</td></tr>';
+    }).join('') + '</tbody></table>';
+  return h;
+}
+
+/* Popup "entendi" -> confirmação registrada (hora real do clique). */
+document.addEventListener('mr-aviso-confirmado', function (e) {
+  var aviso = e.detail.aviso;
+  var linha = S.confirmacoes.filter(function (c) { return c.id === aviso.id; })[0];
+  if (linha) { linha.status = 'confirmado'; linha.confirmado = agora(); }
+  render();
+});
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  var d = b.dataset;
+  if (d.papel) { S.papel = d.papel; return render(); }
+  if (d.aba) { S.aba = d.aba; return render(); }
+  if (d.fila) { S.fila = d.fila; return render(); }
+
+  if (d.acao === 'reset') { S = seed(); return render(); }
+  if (d.acao === 'novo-pedido') {
+    var pac = document.getElementById('np-paciente').value.trim();
+    var txt = document.getElementById('np-txt').value.trim();
+    if (!pac || !txt) { alert('Preencha paciente e o que você precisa.'); return; }
+    S.itens.unshift({ id: ++S.seq, dia: 'Hoje', equipe: 'medica', profissional: 'Você (app)', paciente: pac,
+      tipo: document.getElementById('np-tipo').value, txt: txt, efeito: 'Efeito definido na aprovação.',
+      fila: 'aguardando_administrativo', hist: ['Pedido criado no app do profissional.'], erroEnvio: '', tentativas: 0 });
+    S.fila = 'aguardando_administrativo'; return render();
+  }
+  if (d.acao === 'simular-popup') {
+    var id = 'aviso-' + (++S.seq);
+    S.confirmacoes.unshift({ id: id, profissional: 'Você (app)', tipo: 'Nova visita', paciente: 'Paciente Exemplo F',
+      enviado: agora(), confirmado: '', status: 'aguardando' });
+    salvar();
+    window.MinhaRotaPopup.mostrar({ id: id, tipo: 'nova_visita', tipoRotulo: 'Nova visita',
+      titulo: 'Nova visita na sua rota', paciente: 'Paciente Exemplo F',
+      texto: 'Hoje, janela das 14h às 16h. Toque em Entendi para confirmar que viu.' });
+    return;
+  }
+  if (d.aprovar || d.recusar) {
+    var it = S.itens.filter(function (x) { return x.id === +(d.aprovar || d.recusar); })[0];
+    var campo = document.querySelector('[data-motivo="' + it.id + '"]');
+    var motivo = campo ? campo.value.trim() : '';
+    var r = F.decidir(it, S.papel, d.aprovar ? 'aprovar' : 'recusar', motivo);
+    if (!r.ok) { alert(r.erro); if (campo) campo.focus(); return; }
+    it.fila = r.fila;
+    if (r.fila === 'recusada') { it.motivoRecusa = motivo; it.hist.push('Recusada com motivo (voltou no app): ' + motivo); }
+    else if (r.fila === 'aguardando_logistica') it.hist.push('Pré-aprovado pelo administrativo da equipe.');
+    else if (r.fila === 'aguardando_envio') it.hist.push('Aprovado pela Logística. Nada foi aplicado ainda — espera o botão Enviar.');
+    S.fila = r.fila; return render();
+  }
+  if (d.acao === 'enviar') {
+    var sel = S.itens.filter(function (it) { return it.fila === 'aguardando_envio' && it.selecionado; });
+    if (!sel.length) return;
+    b.disabled = true; b.textContent = 'Enviando…';
+    window.IntegracaoEtapa3.enviarParaSimpliRoute(sel).then(function (resp) {
+      sel.forEach(function (it) {
+        var res = (resp.resultados || []).filter(function (x) { return x.id === it.id; })[0] || resp;
+        var fim = F.resultadoEnvio(it, res);
+        it.fila = fim.fila; it.erroEnvio = fim.erroEnvio; it.tentativas++;
+        it.hist.push(fim.fila === 'enviada' ? 'Enviado e confirmado pela integração.'
+          : 'Tentativa de envio falhou; item mantido na fila com o erro visível.');
+        if (fim.fila === 'enviada') it.selecionado = false;
+      });
+      render();
+    });
+    return;
+  }
+  /* Bate rota */
+  function pacote(id) { return S.pacotes.filter(function (p) { return p.id === id; })[0]; }
+  if (d.bateEnviarPacote) { pacote(d.bateEnviarPacote).fase = 'conferindo'; return render(); }
+  if (d.bateOk || d.bateDiv) {
+    var partes = (d.bateOk || d.bateDiv).split(':'), pac2 = pacote(partes[0]);
+    var notaEl = document.querySelector('[data-bate-nota="' + (d.bateOk || d.bateDiv) + '"]');
+    var nota = notaEl ? notaEl.value.trim() : '';
+    var v = F.marcarRota(pac2, partes[1], d.bateOk ? 'ok' : 'divergencia', nota);
+    if (!v.ok) { alert(v.erro); if (notaEl) notaEl.focus(); return; }
+    v.rota.resultado = d.bateOk ? 'ok' : 'divergencia';
+    v.rota.nota = d.bateOk ? '' : nota;
+    return render();
+  }
+  if (d.bateDevolver) {
+    var pac3 = pacote(d.bateDevolver);
+    if (!F.conferencia(pac3).podeDevolver) { alert('Confira todas as rotas antes de devolver.'); return; }
+    pac3.fase = 'devolvido'; return render();
+  }
+  if (d.bateApp) {
+    var p4 = d.bateApp.split(':'), pac4 = pacote(p4[0]);
+    var rota = pac4.rotas.filter(function (r) { return r.id === p4[1]; })[0];
+    if (!F.podeEnviarAoApp(pac4, rota)) { alert('Rota sem OK não vai ao app.'); return; }
+    rota.enviadaAoApp = true; return render();
+  }
+  if (d.bateReconferir) {
+    var novo = F.pacoteReconferencia(pacote(d.bateReconferir), 'pac-' + (++S.seq));
+    if (novo) S.pacotes.push(novo);
+    return render();
+  }
+});
+document.addEventListener('change', function (e) {
+  var id = e.target.dataset && e.target.dataset.selecionar;
+  if (!id) return;
+  var it = S.itens.filter(function (x) { return x.id === +id; })[0];
+  if (it) { it.selecionado = e.target.checked; render(); }
+});
+render();
+</script>
+</body>
+</html>
