@@ -4,13 +4,16 @@
 // Trava extra: só roda se o secret TESTE_SIMPLIROUTE_ATIVO = "1" estiver definido no Supabase.
 // Cada escrita exige confirmação digitada e só mexe em dados fictícios "TESTE — APAGAR", em dia futuro vazio.
 // acoes: "leituras" | "criar_rota" | "criar_visita" | "conferir_visita" | "encaixar" | "conferir_rota" | "limpar"
+// VERSÃO DO CÓDIGO: teste-simpliroute-v4-2026-12-20 (confira esta linha no editor do Supabase antes do Deploy;
+// a resposta do passo 0 traz o mesmo marcador em "versao_funcao" — sem ele, o código colado não é este.)
+const VERSAO_FUNCAO = "teste-simpliroute-v4-2026-12-20";
 const SR = "https://api.simpliroute.com";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const out = (b: unknown) => new Response(JSON.stringify(b, null, 2), { headers: { ...CORS, "Content-Type": "application/json" } });
+const out = (b: any) => new Response(JSON.stringify({ versao_funcao: VERSAO_FUNCAO, ...b }, null, 2), { headers: { ...CORS, "Content-Type": "application/json" } });
 const URL_ = Deno.env.get("SUPABASE_URL")!, ANON = Deno.env.get("SUPABASE_ANON_KEY")!, SRV = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 async function rpc(fn: string, args: unknown, key: string) {
@@ -117,7 +120,8 @@ Deno.serve(async (req: Request) => {
         conta_status: conta.status, conta: conta.ok ? { id: conta.corpo?.id, nome: conta.corpo?.name || conta.corpo?.company_name } : conta.corpo,
         dirceu, skill_dr_leonardo_vasques: leonardo,
         skills_leonardo_ou_vasques: leonardoOuVasques,
-        skills_total: sk.length,
+        skills_total: sk.length, skills_status: skills.status,
+        motoristas_status: motoristas.status, veiculos_status: veiculos.status,
         // Estrutura crua das 3 primeiras skills (já sem campo sensível, via limpa)
         // para confirmar em qual campo o nome mora na resposta real da API.
         skills_estrutura_exemplos: sk.slice(0, 3),

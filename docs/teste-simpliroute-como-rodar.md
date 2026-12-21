@@ -13,6 +13,12 @@ Opção A — pelo painel (sem instalar nada):
 2. Nome da função: `teste-simpliroute`.
 3. Apague o código de exemplo, cole todo o conteúdo de
    `supabase/functions/teste-simpliroute/index.ts` deste PR e clique em **Deploy**.
+   Antes do Deploy, confira no topo do código colado a linha
+   `VERSÃO DO CÓDIGO: teste-simpliroute-v4-2026-12-20`. Depois, a resposta do
+   passo 0 precisa trazer `"versao_funcao": "teste-simpliroute-v4-2026-12-20"`,
+   `"passo": 0` e `"dia_de_teste"` — sem esse marcador (ou com campos como
+   `dia_teste`/`usuarios_status`), o código deployado **não** é o deste PR:
+   pare, não crie nada e cole o arquivo de novo.
 4. Em **Edge Functions → Secrets** (ou Project Settings → Edge Functions),
    adicione o secret `TESTE_SIMPLIROUTE_ATIVO` com valor `1`.
    Sem esse secret a função responde “desligada” — é a trava de segurança.
