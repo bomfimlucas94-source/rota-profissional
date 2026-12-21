@@ -395,6 +395,22 @@ function renderFolga(){const F=S.fg;let h=topo('Sua folga mensal');h+='<main>';
      <button class="btn sun" type="button" data-fgok="${m.ym}"${S.busy?' disabled':''}>${S.busy?'Enviando…':'Pedir folga em '+esc(dlong(sel))}</button>`}
   h+='</div>'});
  return h+'</main>'}
+/* Waze: dentro do PWA o link https com target=_blank não abria o app. Tenta o esquema
+   direto waze:// (sem nova aba); se o app não abrir e a página continuar visível,
+   cai para a URL web na mesma aba. Se a página ocultou (app abriu), cancela o fallback.
+   O href continua sendo a URL web (segurar o botão / sem JS). Maps segue como estava. */
+let _wazeTentando=0;
+document.addEventListener('click',e=>{
+ const a=e.target.closest&&e.target.closest('[data-waze]');if(!a)return;
+ if(e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return; /* clique modificado: comportamento normal do link */
+ e.preventDefault();
+ const agora=Date.now();if(agora-_wazeTentando<2000)return;_wazeTentando=agora;
+ const web=a.href;let abriu=false;
+ const ocultou=()=>{if(document.hidden)abriu=true};
+ document.addEventListener('visibilitychange',ocultou);
+ setTimeout(()=>{document.removeEventListener('visibilitychange',ocultou);
+  if(!abriu&&!document.hidden)location.href=web},1400);
+ location.href=a.dataset.waze});
 function rotaHtml(t){
  if(S.rotas==null)return '<div class="card"><h2>Rota de hoje</h2><p class="carregando">Buscando sua rota no SimpliRoute…</p></div>';
  if(S.rotaErr)return `<div class="card"><h2>Rota de hoje</h2><p class="err">${esc(S.rotaErr)}</p><button class="btn line" type="button" data-a="rotarec">Tentar de novo</button></div>`;
@@ -413,8 +429,9 @@ function rotaHtml(t){
     const lc=locConf(v),dst=lc||(v.lat!=null?v:null);
     const nav=dst?`https://www.google.com/maps/dir/?api=1&destination=${dst.lat},${dst.lng}`:'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(v.endereco);
     const waze=dst?`https://waze.com/ul?ll=${dst.lat},${dst.lng}&navigate=yes`:'https://waze.com/ul?q='+encodeURIComponent(v.endereco)+'&navigate=yes';
+    const wazeApp=dst?`waze://?ll=${dst.lat},${dst.lng}&navigate=yes`:'waze://?q='+encodeURIComponent(v.endereco)+'&navigate=yes';
     if(lc)h+=`<p class="msg ok" style="margin:0;font-size:13px">📍 A Central corrigiu a localização desta casa. O Waze e o Maps já levam ao ponto certo.${lc.nota?'<br>Referência: '+esc(lc.nota):''}</p>`;
-    h+=`<div class="acts"><div class="nav2"><a class="btn line" href="${esc(waze)}" target="_blank" rel="noopener" aria-label="Navegar pelo Waze">Waze</a><a class="btn line" href="${esc(nav)}" target="_blank" rel="noopener" aria-label="Navegar pelo Google Maps">Maps</a></div>${v.checkin?`<button class="btn wine" type="button" data-a="fvisita" data-v="${esc(v.id)}">Finalizar visita</button>`:at?`<button class="btn wine" type="button" data-a="checkin" data-v="${esc(v.id)}"${S.busy?' disabled':''}>Cheguei</button>`:`<button class="link" type="button" data-a="checkin" data-fora="1" data-v="${esc(v.id)}"${S.busy?' disabled':''} style="align-self:center">Atender fora da ordem</button>`}</div>`;
+    h+=`<div class="acts"><div class="nav2"><a class="btn line" href="${esc(waze)}" data-waze="${esc(wazeApp)}" aria-label="Navegar pelo Waze">Waze</a><a class="btn line" href="${esc(nav)}" target="_blank" rel="noopener" aria-label="Navegar pelo Google Maps">Maps</a></div>${v.checkin?`<button class="btn wine" type="button" data-a="fvisita" data-v="${esc(v.id)}">Finalizar visita</button>`:at?`<button class="btn wine" type="button" data-a="checkin" data-v="${esc(v.id)}"${S.busy?' disabled':''}>Cheguei</button>`:`<button class="link" type="button" data-a="checkin" data-fora="1" data-v="${esc(v.id)}"${S.busy?' disabled':''} style="align-self:center">Atender fora da ordem</button>`}</div>`;
     if(v.checkin){const en=S.locs&&S.locs.enviados[String(v.id)];
      h+=en?`<p class="msg pend" style="margin:0;font-size:13px">📍 Localização enviada às ${hm(en.em)} · ${en.status==='aplicada'?'corrigida pela Central':en.status==='recusada'?'a Central manteve o endereço':'aguardando a Central'}</p>`
       :`<button class="link" type="button" data-a="locabrir" data-v="${esc(v.id)}" style="align-self:flex-start;text-align:left">📍 O endereço está errado? Enviar a localização da casa</button>`}}
