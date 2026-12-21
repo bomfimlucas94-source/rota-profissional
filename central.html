@@ -612,7 +612,7 @@ function fPedeGeo(pts){const k=fGeoChave(pts);if(FG.geo[k]!==undefined||FG.fila.
 async function fGeoFila(){if(FG.buscando)return;FG.buscando=true;
  while(FG.fila.length){const k=FG.fila.shift();if(FG.geo[k]!==undefined)continue;
   try{const q=k.split(';').map(p=>{const [la,lo]=p.split(',');return lo+','+la}).join(';');
-   const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+q+'?overview=full&geometries=geojson',{cache:'force-cache'}).then(x=>x.ok?x.json():null);
+   const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+q+'?overview=full&geometries=geojson').then(x=>x.ok?x.json():null);
    FG.geo[k]=r&&r.routes&&r.routes[0]?r.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]):null}catch(e){FG.geo[k]=null}
   if(S.tab==='fro')desenhaFrota();await new Promise(ok=>setTimeout(ok,350))}
  FG.buscando=false}
@@ -1357,7 +1357,7 @@ function rtPedeGeo(vs){const k=rtChave(vs);if(RT.geo[k]!==undefined||RT.fila.inc
 async function rtFila(){if(RT.buscando)return;RT.buscando=true;
  while(RT.fila.length){const k=RT.fila.shift();if(RT.geo[k]!==undefined)continue;
   try{const q=k.split(';').map(p=>{const [la,lo]=p.split(',');return lo+','+la}).join(';');
-   const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+q+'?overview=full&geometries=geojson',{cache:'force-cache'}).then(x=>x.ok?x.json():null);
+   const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+q+'?overview=full&geometries=geojson').then(x=>x.ok?x.json():null);
    RT.geo[k]=r&&r.routes&&r.routes[0]?r.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]):null}catch(e){RT.geo[k]=null}
   if(S.tab==='aju')rtDesenha(true);await new Promise(ok=>setTimeout(ok,350))}
  RT.buscando=false}
