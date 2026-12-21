@@ -1,62 +1,318 @@
-/* Etapa 6 — aparência do menu lateral no padrão moderno do protótipo aprovado
-   (trilho claro, respiro, item ativo em vinho sólido). Só visual: nenhuma
-   função muda de lugar, some ou muda de comportamento. Identidade Solar e
-   Portal Logística preservada: os logos brancos ficam num cartão vinho no
-   topo do trilho, como no cabeçalho do protótipo. */
+/* Etapa 6 — nova roupagem da Central no padrão da Central de domingo
+   aprovada pelo Lucas (protótipo minharota-central-domingo.html).
+   Primeira entrega completa do que é SÓ aparência: fundação visual
+   (cores, tipografia, respiro), cabeçalho, menu lateral, botões, abas,
+   cartões, painéis, KPIs, tabelas, formulários, selos, listas, mapa da
+   frota, conversas, modal, gaveta, aviso e celular.
+   Nenhuma função muda de lugar, some ou muda de comportamento.
+   IMPORTANTE: este arquivo é ligado DEPOIS do <style> interno do
+   central.html; antes ele vinha antes e os estilos internos anulavam
+   quase tudo (era por isso que a Central parecia igual). */
 
-/* trilho claro, um pouco mais largo, com respiro */
+/* ===== fundação: cores e tipografia do protótipo ===== */
+:root{
+  --wine:#5f0040; --wine-d:#38002a; --sun:#fbb040; --peach:#f2d1a0;
+  --bg:#faf6ef; --surface:#fffdf8; --ink:#2b1a22; --muted:#7a6871;
+  --line:#e7dccf; --warm:#d8c6b4; --off:#f6efe3;
+  --ok:#1d6b3a; --ok-bg:#e0f0e4; --pend:#8a5a00; --pend-bg:#fdf0d7;
+  --bad:#b4232b; --bad-bg:#fbe3e3;
+  --serif:Georgia,'Times New Roman',serif;
+  --sombra:0 12px 34px rgba(95,0,64,.09);
+  --sombra-sm:0 4px 16px rgba(95,0,64,.07);
+}
+html{scroll-behavior:smooth}
+html,body{background:var(--bg);color:var(--ink);
+  font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px;border-radius:6px}
+::selection{background:var(--peach)}
+*{scrollbar-width:thin;scrollbar-color:#d8c6b4 transparent}
+
+/* títulos grandes serifados, como no protótipo */
+main h2,main h3,.op-tela h3,.cad h3,.sdia-t h3,.armh,.jnform h4,.plbox h4{
+  font-family:var(--serif);letter-spacing:-.01em}
+body.cl .topin h2{font-family:var(--serif);font-size:24px;font-weight:700;letter-spacing:-.02em}
+.day{font-family:var(--serif);font-size:21px;color:var(--ink)}
+.day span{background:var(--sun);color:#3a2400;font-family:inherit}
+
+/* ===== respiro do conteúdo ===== */
+body.cl main{max-width:1320px;margin:0 auto;padding:28px 34px 70px;gap:18px}
+main{gap:18px}
+
+/* ===== cabeçalho: faixa vinho do protótipo ===== */
+body.cl header.top,header.top{background:linear-gradient(120deg,var(--wine),#4a0033);
+  color:#fff;border-bottom:0;box-shadow:0 2px 14px rgba(56,0,42,.25)}
+body.cl .topin,.topin{max-width:1320px;margin:0 auto;padding:16px 34px;gap:12px 20px}
+body.cl .topin h2{color:#fff}
+body.cl .topin .clpg small,.topin small{color:#e9c9da;text-transform:uppercase;
+  letter-spacing:.16em;font-size:10.5px;font-weight:700}
+.topin .who{color:#e9c9da;font-size:13px}
+.out{background:rgba(255,255,255,.14);border-radius:999px;padding:8px 16px}
+.out:hover{background:rgba(255,255,255,.24)}
+.pushc{border-radius:999px;border-color:rgba(255,255,255,.35)}
+.clham{background:var(--sun);color:#3a2400;border-radius:12px;width:42px;height:42px}
+
+/* ===== menu lateral: trilho claro do protótipo ===== */
 body.cl{padding-left:252px}
-.clside{width:252px;background:#fffdf8;color:var(--ink);border-right:1px solid #e7dccf;
-  box-shadow:8px 0 28px rgba(56,0,42,.06);padding:14px 14px 12px}
-
-/* cartão vinho com Portal Logística + Central de Operações */
-.cllogo{background:linear-gradient(160deg,var(--wine),#3f002b);border-radius:16px;
-  padding:16px 14px 14px;margin-bottom:8px;box-shadow:0 10px 24px rgba(56,0,42,.22)}
-.cllogo svg{width:100%;max-width:196px}
-.cllogo .cltag{width:100%;max-width:196px;background:rgba(255,255,255,.14);border-radius:999px;
-  padding:5px 0;font-size:10.5px;letter-spacing:.14em}
-
-/* grupos com rótulo discreto, como no protótipo */
+.clside{width:252px;background:var(--surface);color:var(--ink);
+  border-right:1px solid var(--line);box-shadow:8px 0 28px rgba(56,0,42,.06);
+  padding:18px 14px 14px}
+.cllogo{background:linear-gradient(160deg,var(--wine),#3f002b);border-radius:18px;
+  padding:18px 16px 16px;margin-bottom:10px;box-shadow:0 10px 24px rgba(56,0,42,.22)}
+.cllogo svg{width:100%;max-width:198px}
+.cllogo .cltag{width:100%;max-width:198px;background:rgba(255,255,255,.14);
+  border-radius:999px;padding:5px 0;font-size:10.5px;letter-spacing:.18em}
 .clg{margin-bottom:2px}
-.clg>small{color:#7a6871;font-size:11px;letter-spacing:.16em;padding:16px 12px 6px}
+.clg>small{color:var(--muted);font-size:11px;letter-spacing:.16em;padding:18px 12px 6px}
 .clg:first-child>small{padding-top:10px}
-
-/* itens: texto escuro, raio maior, respiro; ativo em vinho sólido */
-.clside nav button{color:var(--ink);font-size:14px;padding:9px 12px;border-radius:12px;
-  margin-bottom:2px;transition:background .15s,color .15s}
+.clside nav button{color:var(--ink);font-size:14px;font-weight:600;padding:9px 12px;
+  border-radius:12px;margin-bottom:2px;transition:background .15s,color .15s}
 .clside nav button i{width:22px;font-size:17px;color:var(--wine)}
 .clside nav button:hover{background:#f1e7da}
-.clside nav button.on{background:var(--wine);color:#fff;font-weight:700;box-shadow:0 6px 16px rgba(95,0,64,.28)}
+.clside nav button.on{background:var(--wine);color:#fff;font-weight:700;
+  box-shadow:0 6px 16px rgba(95,0,64,.28)}
 .clside nav button.on i{color:var(--sun)}
-.clside nav button b{background:#b4232b;color:#fff}
+.clside nav button b{background:#b4232b;color:#fff;font-size:11px;padding:1px 8px}
 .clside nav button.on b{background:var(--sun);color:#3a2400}
-.clside nav button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-
-/* instalar / avisos no trilho claro */
-.op-instalar{border-radius:12px;border:1px solid #e7dccf;background:#faf6ef;color:var(--wine)}
-.op-instalar:hover{background:#f1e7da}
-.clpush{padding:6px 0}
-.clpush .pushc{background:#faf6ef;color:var(--wine);border-color:#e7dccf}
-
-/* assinatura Solar: volta para o vinho para a marca branca aparecer */
-.op-assinatura{background:linear-gradient(160deg,var(--wine),#3f002b);border-radius:12px;
-  padding:10px 14px;margin-top:10px}
+.op-instalar{border-radius:999px;border:1.5px solid var(--warm);background:var(--surface);
+  color:var(--ink);font-weight:700;padding:9px 16px}
+.op-instalar:hover{border-color:var(--wine)}
+.clpush{padding:8px 0}
+.clpush .pushc{background:var(--surface);color:var(--wine);border-color:var(--warm)}
+.op-assinatura{background:linear-gradient(160deg,var(--wine),#3f002b);border-radius:14px;
+  padding:12px 16px;margin-top:12px}
 .op-solar-branca{height:18px}
-
-/* quem está logado */
-.clquem{border-top:1px solid #e7dccf;padding:12px 4px 2px}
-.clav{background:var(--wine);color:#fff}
-.clquem small{color:#7a6871}
-.clquem button{background:#f1e7da;color:var(--wine)}
+.clquem{border-top:1px solid var(--line);padding:14px 4px 2px}
+.clav{background:var(--wine);color:#fff;width:40px;height:40px}
+.clquem small{color:var(--muted)}
+.clquem button{background:#f1e7da;color:var(--wine);border-radius:999px;padding:7px 14px}
 .clquem button:hover{background:#e7dccf}
 
-/* celular: gaveta clara no padrão do protótipo, itens com toque confortável */
+/* ===== Operações: busca em pílula, abas e submenus do protótipo ===== */
+.opcab{background:var(--bg);border-bottom:1px solid var(--line);padding:20px 34px 0;
+  max-width:1320px;margin:0 auto;width:100%}
+.opbusca input{border:1.5px solid var(--warm);border-radius:999px;padding:11px 20px;
+  background:var(--surface);font-size:14.5px}
+.opbusca input:focus{border-color:var(--wine);outline:3px solid rgba(251,176,64,.45)}
+.opabas{border-bottom:2px solid var(--line);gap:6px;margin-top:16px}
+.opabas button{font-size:17px;font-weight:700;padding:12px 22px;color:var(--muted);
+  border-radius:14px 14px 0 0}
+.opabas button:hover{color:var(--wine);background:#f6ecdd}
+.opabas button.on{background:var(--surface);color:var(--wine);border-color:var(--line);
+  box-shadow:inset 0 4px 0 var(--sun)}
+.opsubs{gap:8px;padding:16px 0 18px}
+.opsubs button{border:1.5px solid var(--warm);background:var(--surface);border-radius:999px;
+  padding:9px 18px;font-size:13.5px;transition:.15s}
+.opsubs button:hover{border-color:var(--wine);transform:translateY(-1px)}
+.opsubs button.on{background:var(--wine);color:#fff;border-color:var(--wine)}
+.op-tela{background:var(--surface);border:1px solid var(--line);border-radius:20px;
+  padding:24px 26px;box-shadow:var(--sombra-sm)}
+.op-tela h3{font-size:22px;color:var(--ink)}
+.op-aviso{background:#fdf6e3;border:1px solid #ecd49a;border-radius:14px;padding:14px 16px}
+.op-cartao{background:var(--surface);border:1px solid var(--line);border-radius:18px;
+  padding:18px 20px;box-shadow:var(--sombra-sm)}
+.op-cartao h4{font-family:var(--serif);font-size:18px}
+.op-novo{border-radius:999px;padding:16px 32px;font-size:16px}
+
+/* ===== botões em pílula do protótipo ===== */
+.btn{background:var(--surface);border:1.5px solid var(--warm);color:var(--ink);
+  border-radius:999px;font-weight:700;padding:10px 20px;transition:.15s}
+.btn:hover{border-color:var(--wine);transform:translateY(-1px)}
+.btn.sun{background:var(--sun);border-color:var(--sun);color:#3a2400}
+.btn.wine{background:var(--wine);border-color:var(--wine);color:#fff}
+.btn.ghost{background:var(--surface);border:1.5px solid var(--warm)}
+.btn.sm{border-radius:999px;padding:6px 14px}
+.btn:disabled{transform:none}
+.lnk{color:var(--wine);font-weight:700}
+
+/* ===== cartões, painéis e barras de filtro ===== */
+.bar,.rt,.en,.cad,.sdia,.conv,.mnc,.plbox,.kbox,.feq,.jnform,.rtwrap,.lcw,
+.cbar,.ajbar,.avbar,.jnbar,.jnbar2,.rtbar,.plbar,.cgrp,.sec{
+  background:var(--surface);border:1px solid var(--line);border-radius:20px;
+  box-shadow:var(--sombra-sm)}
+.bar{padding:14px 18px;border-radius:18px}
+.rt{border-left:5px solid var(--sun);overflow:hidden}
+.rt.ok{border-left-color:#2f8f4e}
+.rth{padding:16px 20px}
+.rth:hover{background:#faf2e6}
+ol.ls{padding:0 20px 12px}
+ol.ls li{padding:14px 0}
+.cad{padding:22px 24px}
+.cad h3{font-size:21px}
+.sdia{padding:18px 20px}
+.empty{background:var(--surface);border:1.5px dashed var(--warm);border-radius:20px;
+  padding:34px 24px;text-align:center;color:var(--muted)}
+.err{border-radius:14px;padding:12px 16px}
+.resp,.lst,.just,.hant{border-radius:12px;padding:10px 14px}
+
+/* resumo e KPIs: número serifado grande, rótulo em caixa alta */
+.resumo{display:flex;gap:28px;flex-wrap:wrap;background:var(--surface);
+  border:1px solid var(--line);border-radius:18px;padding:18px 24px;box-shadow:var(--sombra-sm)}
+.kpi b,.mnk b,.plk b,.ffk b{font-family:var(--serif);font-size:27px;line-height:1.05}
+.kpi span,.mnk span,.plk small{text-transform:uppercase;letter-spacing:.07em;
+  font-size:11.5px;font-weight:700;color:var(--muted)}
+
+/* ===== abas, chips e seletores em pílula ===== */
+.chips{gap:8px}
+.chips button,.tabs button,.subnav button,.rteq button,.jneq button,.ffc,.plchip,
+.sdias button,.op-cad-abas button{
+  border:1.5px solid var(--warm);background:var(--surface);border-radius:999px;
+  padding:8px 16px;font-weight:700;transition:.15s}
+.chips button:hover,.tabs button:hover,.subnav button:hover,.rteq button:hover,
+.jneq button:hover,.ffc:hover,.plchip:hover,.op-cad-abas button:hover{
+  border-color:var(--wine)}
+.chips button.on,.tabs button.on,.subnav button.on,.rteq button.on,.jneq button.on,
+.ffc.on,.plchip.on,.sdias button.on,.op-cad-abas button.on{
+  background:var(--wine);border-color:var(--wine);color:#fff}
+.chips button.on b,.tabs button.on b,.rteq button.on b,.jneq button.on b{
+  background:var(--sun);color:#3a2400}
+.sdias button{border-radius:16px;padding:10px 8px}
+.sdias button b{font-family:var(--serif);font-size:19px}
+.sdn,.sdcal{border-radius:999px;border:1.5px solid var(--warm);background:var(--surface)}
+.sdn:hover,.sdcal:hover{border-color:var(--wine)}
+
+/* ===== selos de estado (pills do protótipo) ===== */
+.bd,.st,.fst,.jntag,.rtk,.chip,.fsrc,.mnrep,.artk{
+  border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.04em;
+  text-transform:uppercase;padding:3px 11px}
+.bd.pendente,.st.ped,.fst.ag{background:var(--pend-bg);color:var(--pend)}
+.bd.aprovada,.st.on,.fst.ok{background:var(--ok-bg);color:var(--ok)}
+.bd.recusada,.fst.fa{background:var(--bad-bg);color:var(--bad)}
+.bd.aplicada,.bd.apl{background:#f3e2ee;color:var(--wine)}
+.bd.questionada{background:#efe9fb;color:#4a3480}
+.jn{background:var(--peach);color:#3a2400;border-radius:8px;padding:2px 9px}
+
+/* ===== formulários ===== */
+input,select,textarea{border-radius:12px}
+.bar select,.bar input[type=date],.act input,.cform input,.cform select,
+.op-form input,.op-form select,.jnfg input,.arform input,.arform textarea,
+.conv form input,.klist input,.klist select,.kf textarea,.rtendbus input,
+.cbar input,.mnf select,.mnf input[type=search],.pick select,.plr2 input[type=time],
+.rted input,.ajj input,.arq,.lbox input{
+  border:1.5px solid var(--warm);background:var(--surface);color:var(--ink);
+  border-radius:12px;padding:10px 14px}
+input:focus,select:focus,textarea:focus{border-color:var(--wine);
+  outline:3px solid rgba(251,176,64,.45);outline-offset:0}
+label{color:var(--ink)}
+.cform label,.op-form label,.jnfg label,.arform label{font-weight:700;font-size:13px}
+input[type=checkbox],input[type=radio]{accent-color:var(--wine);width:18px;height:18px}
+
+/* ===== tabelas do protótipo ===== */
+.tw,.jntw{border:1px solid var(--line);border-radius:18px;overflow:auto;
+  background:var(--surface);box-shadow:var(--sombra-sm)}
+table.rel,.ajt,table.jnt,.mnt,.oct,.rtcomp table{border-collapse:collapse;width:100%}
+table.rel th,.ajt th,table.jnt th,.mnt th,.oct th,.rtcomp th,.op-tela th{
+  font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);
+  font-weight:800;text-align:left;padding:14px 16px;border-bottom:2px solid var(--line);
+  background:#fbf6ec}
+table.rel td,.ajt td,table.jnt td,.mnt td,.oct td,.rtcomp td,.op-tela td{
+  padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+table.rel tr:hover td,.ajt tr:hover td,table.jnt tr:hover td,.mnt tr:hover td{
+  background:#faf2e6}
+table.rel tr:last-child td,.ajt tr:last-child td,table.jnt tr:last-child td{
+  border-bottom:0}
+
+/* ===== listas e linhas clicáveis ===== */
+.crow,.fr,.frc,.kit,.lci,.feqt,.ftrl,.rtv,.rtc,.rtc2,.evl li,.novl li,.arl li{
+  border-radius:16px}
+.crow:hover,.fr:hover,.kit:hover,.lci:hover,.rtv:hover,.rtc:hover,.rtc2:hover{
+  background:#faf2e6}
+.crow{padding:13px 16px}
+.fr,.frc{padding:14px 16px;background:var(--surface)}
+.fr.on,.frc.on{border-color:var(--wine);box-shadow:0 0 0 2px var(--peach)}
+.frc{border-left:5px solid var(--warm)}
+.frc.st-rota{border-left-color:var(--sun)}
+.frc.st-cam{border-left-color:var(--wine)}
+.frc.st-ok{border-left-color:var(--ok)}
+.frc.al{border-left-color:var(--bad)}
+.frn{border:2px solid var(--wine);width:36px;height:36px}
+.kit.on,.lci.on,.rtc2.on{background:#f7ead9;box-shadow:inset 3px 0 0 var(--sun)}
+
+/* ===== frota ao vivo: mapa grande arredondado, legenda em cartão ===== */
+#fmapa,.fmapa,.rtmapa,.lcmapa{border-radius:22px;border:1px solid var(--line);
+  box-shadow:var(--sombra);overflow:hidden}
+.lcleg,.fsrc{background:rgba(255,253,248,.94);border-radius:14px;
+  box-shadow:0 6px 20px rgba(0,0,0,.12);padding:8px 14px}
+.ffh{background:linear-gradient(120deg,var(--wine),#4a0033)}
+.ffl{background:var(--bg)}
+.fbar{height:9px;background:#efe3d3;border-radius:99px;overflow:hidden}
+.fbar i{background:linear-gradient(90deg,var(--sun),var(--ok));border-radius:99px}
+.frdots i{height:9px;border-radius:99px}
+
+/* ===== conversas: bolhas do protótipo ===== */
+.conv{padding:20px 22px}
+.conv .bb{border-radius:18px;padding:12px 16px;background:#f6efe3}
+.conv .bb.cen,.conv .bb.eu{background:var(--wine);color:#fff}
+.conv .bb.med,.conv .bb.mot{background:#fff;border:1px solid var(--line)}
+
+/* ===== roteador e localizações ===== */
+.rtwrap{padding:18px 20px}
+.rtwrap.sel{border-color:var(--wine);box-shadow:0 0 0 2px var(--peach)}
+.rtpn{background:var(--wine);width:28px;height:28px}
+.rtp.ok .rtpn{background:var(--ok)}
+.rtfun{background:#fbf6ec;border:1.5px dashed var(--warm);border-radius:16px;padding:14px 18px}
+.rtend,.rtprep,.rtcomp{border-radius:16px;background:#fbf6ec}
+.lcw{padding:18px 20px}
+
+/* ===== modal, gaveta e aviso ===== */
+.arov{background:rgba(43,10,32,.45)}
+.armod{background:var(--surface);border-radius:22px;padding:24px 26px;
+  box-shadow:0 24px 64px rgba(56,0,42,.32)}
+.armh{font-family:var(--serif);font-size:21px}
+.toast{background:var(--wine);color:#fff;border-radius:999px;padding:13px 22px;
+  box-shadow:0 14px 34px rgba(56,0,42,.35);font-weight:700}
+.cfgm{background:var(--surface);border:1px solid var(--line);border-radius:18px;
+  box-shadow:var(--sombra);padding:10px}
+.cfgm>button{border-radius:12px;padding:10px 14px}
+.cfgm>button:hover{background:#f1e7da}
+
+/* ===== entrada (login) no padrão do protótipo ===== */
+.login{background:linear-gradient(160deg,var(--wine),#3f002b);padding:28px}
+.lbox{background:var(--surface);color:var(--ink);border-radius:24px;padding:34px 32px;
+  box-shadow:0 24px 64px rgba(0,0,0,.35);max-width:420px}
+.lbox h1{font-family:var(--serif);font-size:30px;margin:10px 0 4px}
+.lbox p{color:var(--muted)}
+.lbox input{border-radius:14px;font-size:16px;padding:14px 16px}
+.lbox .btn{min-height:52px;font-size:15.5px}
+
+/* ===== celular: gaveta clara, toque confortável, respiro ===== */
 @media (max-width:900px){
   body.cl{padding-left:0}
-  .clside{width:min(322px,87vw);padding:16px 14px calc(18px + env(safe-area-inset-bottom));
+  .clside{width:min(322px,87vw);padding:18px 14px calc(20px + env(safe-area-inset-bottom));
     box-shadow:18px 0 44px rgba(56,0,42,.25);transition:transform .3s ease}
   .clside nav button{font-size:15px;padding:11px 12px;min-height:46px}
   .clg>small{padding:18px 12px 6px}
   .clveu.ab{background:rgba(43,10,32,.45)}
+  body.cl .topin,.topin{padding:12px 16px}
+  body.cl .topin h2{font-size:20px}
+  body.cl main{padding:18px 16px 56px;gap:14px}
+  .opcab{padding:16px 16px 0}
+  .opabas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .opabas button{white-space:nowrap;padding:11px 16px;font-size:15.5px}
+  .opsubs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:14px}
+  .opsubs button{white-space:nowrap}
+  .op-tela{padding:18px 16px;border-radius:18px}
+  .bar{padding:12px 14px}
+  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
+  .chips button{white-space:nowrap;min-height:42px}
+  .btn{min-height:46px}
+  .btn.sm{min-height:38px}
+  .resumo{gap:18px;padding:16px 18px}
+  .kpi b,.mnk b{font-size:24px}
+  table.rel td,.ajt td,table.jnt td,.mnt td{padding:11px 12px}
+  .login{padding:16px}
+  .lbox{padding:28px 22px}
 }
-@media (prefers-reduced-motion:reduce){.clside{transition:none}}
+@media (prefers-reduced-motion:reduce){
+  .clside,.btn,.opsubs button{transition:none}
+  .btn:hover,.opsubs button:hover{transform:none}
+}
+
+/* contenção: nenhuma fileira de abas/chips estoura a largura da tela */
+main>*{min-width:0;max-width:100%}
+.tabs,.subnav,.rteq,.jneq,.chips{max-width:100%;min-width:0}
+@media (max-width:900px){
+  .tabs,.subnav,.rteq,.jneq{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .tabs button,.subnav button,.rteq button,.jneq button{white-space:nowrap;flex:none}
+  .tw,.jntw{max-width:100%}
+  .mnt td.mna{min-width:240px}
+}
