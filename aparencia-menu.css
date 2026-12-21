@@ -1,0 +1,62 @@
+/* Etapa 6 — aparência do menu lateral no padrão moderno do protótipo aprovado
+   (trilho claro, respiro, item ativo em vinho sólido). Só visual: nenhuma
+   função muda de lugar, some ou muda de comportamento. Identidade Solar e
+   Portal Logística preservada: os logos brancos ficam num cartão vinho no
+   topo do trilho, como no cabeçalho do protótipo. */
+
+/* trilho claro, um pouco mais largo, com respiro */
+body.cl{padding-left:252px}
+.clside{width:252px;background:#fffdf8;color:var(--ink);border-right:1px solid #e7dccf;
+  box-shadow:8px 0 28px rgba(56,0,42,.06);padding:14px 14px 12px}
+
+/* cartão vinho com Portal Logística + Central de Operações */
+.cllogo{background:linear-gradient(160deg,var(--wine),#3f002b);border-radius:16px;
+  padding:16px 14px 14px;margin-bottom:8px;box-shadow:0 10px 24px rgba(56,0,42,.22)}
+.cllogo svg{width:100%;max-width:196px}
+.cllogo .cltag{width:100%;max-width:196px;background:rgba(255,255,255,.14);border-radius:999px;
+  padding:5px 0;font-size:10.5px;letter-spacing:.14em}
+
+/* grupos com rótulo discreto, como no protótipo */
+.clg{margin-bottom:2px}
+.clg>small{color:#7a6871;font-size:11px;letter-spacing:.16em;padding:16px 12px 6px}
+.clg:first-child>small{padding-top:10px}
+
+/* itens: texto escuro, raio maior, respiro; ativo em vinho sólido */
+.clside nav button{color:var(--ink);font-size:14px;padding:9px 12px;border-radius:12px;
+  margin-bottom:2px;transition:background .15s,color .15s}
+.clside nav button i{width:22px;font-size:17px;color:var(--wine)}
+.clside nav button:hover{background:#f1e7da}
+.clside nav button.on{background:var(--wine);color:#fff;font-weight:700;box-shadow:0 6px 16px rgba(95,0,64,.28)}
+.clside nav button.on i{color:var(--sun)}
+.clside nav button b{background:#b4232b;color:#fff}
+.clside nav button.on b{background:var(--sun);color:#3a2400}
+.clside nav button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+
+/* instalar / avisos no trilho claro */
+.op-instalar{border-radius:12px;border:1px solid #e7dccf;background:#faf6ef;color:var(--wine)}
+.op-instalar:hover{background:#f1e7da}
+.clpush{padding:6px 0}
+.clpush .pushc{background:#faf6ef;color:var(--wine);border-color:#e7dccf}
+
+/* assinatura Solar: volta para o vinho para a marca branca aparecer */
+.op-assinatura{background:linear-gradient(160deg,var(--wine),#3f002b);border-radius:12px;
+  padding:10px 14px;margin-top:10px}
+.op-solar-branca{height:18px}
+
+/* quem está logado */
+.clquem{border-top:1px solid #e7dccf;padding:12px 4px 2px}
+.clav{background:var(--wine);color:#fff}
+.clquem small{color:#7a6871}
+.clquem button{background:#f1e7da;color:var(--wine)}
+.clquem button:hover{background:#e7dccf}
+
+/* celular: gaveta clara no padrão do protótipo, itens com toque confortável */
+@media (max-width:900px){
+  body.cl{padding-left:0}
+  .clside{width:min(322px,87vw);padding:16px 14px calc(18px + env(safe-area-inset-bottom));
+    box-shadow:18px 0 44px rgba(56,0,42,.25);transition:transform .3s ease}
+  .clside nav button{font-size:15px;padding:11px 12px;min-height:46px}
+  .clg>small{padding:18px 12px 6px}
+  .clveu.ab{background:rgba(43,10,32,.45)}
+}
+@media (prefers-reduced-motion:reduce){.clside{transition:none}}
