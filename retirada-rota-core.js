@@ -3,12 +3,12 @@
  * Decisão de Lucas (21/12/2026): retirar = EXCLUIR a visita do
  * SimpliRoute, não desvincular. Ação direta da Logística confirma e
  * exclui num gesto só; pedido do profissional mantém duas etapas
- * (aprovar não exclui, o botão de envio exclui). A retirada mora no
- * roteirizador inteligente da etapa 5, que vai substituir o Roteador
- * atual (remover reotimiza o restante; a confirmação envia exclusão
- * + nova ordem). Solicitações é só a entrada do pedido aprovado do
- * profissional, compartilhando a mesma execução, sem duplicar lógica.
- * Não construir no Roteador atual.
+ * (aprovar não exclui, o botão de envio exclui). A retirada entra
+ * direto em cada cartão da rota: no Roteador atual, como solução até
+ * o roteirizador inteligente da etapa 5 substituí-lo (lá, remover
+ * reotimiza o restante; a confirmação envia exclusão + nova ordem).
+ * Solicitações é só a entrada do pedido aprovado do profissional,
+ * compartilhando a mesma execução, sem duplicar lógica.
  *
  * Este arquivo não fala com servidor nenhum: só valida, monta o
  * pedido, renumera/recalcula, guarda a cópia mínima de desfazer e
@@ -58,7 +58,7 @@
         data: pedido.data || null,
         motivo: pedido.motivo,
         detalhe: String(pedido.detalhe || '').trim().slice(0, 500),
-        origem: pedido.origem || 'roteirizador', // solicitacao | roteirizador
+        origem: pedido.origem || 'roteirizador', // solicitacao | roteador | roteirizador
         solicitacao_id: pedido.solicitacaoId || null,
         nova_ordem: Array.isArray(pedido.novaOrdem) ? pedido.novaOrdem : null,
         republicar: pedido.republicar || null

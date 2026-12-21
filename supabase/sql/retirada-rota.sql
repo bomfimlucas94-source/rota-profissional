@@ -26,7 +26,7 @@ create table if not exists public.retirada_historico (
   horario text,
   motivo text not null check (motivo in ('internado','familia_pediu','obito','alta','outro')),
   detalhe text not null default '',
-  origem text not null check (origem in ('solicitacao','roteirizador')),
+  origem text not null check (origem in ('solicitacao','roteador','roteirizador')),
   solicitacao_id text,
   retirado_por text not null default '',
   retirado_em timestamptz not null default now(),

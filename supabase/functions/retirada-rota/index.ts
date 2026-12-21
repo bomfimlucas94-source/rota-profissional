@@ -185,7 +185,7 @@ Deno.serve(async (req: Request) => {
         visita_id: visitaId, rota_id: rotaId ? String(rotaId) : null, data_rota: dia,
         paciente: String(visita.title || ""), posicao: posicao || null,
         horario: visita.estimated_time_arrival || null, motivo, detalhe,
-        origem: ["solicitacao", "roteirizador"].includes(body.origem) ? body.origem : "roteirizador",
+        origem: ["solicitacao", "roteador", "roteirizador"].includes(body.origem) ? body.origem : "roteirizador",
         solicitacao_id: body.solicitacao_id || null,
         retirado_por: String(ck.nome || ""), copia,
         expira_em: dia + "T23:59:59-03:00",

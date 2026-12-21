@@ -1,7 +1,7 @@
 /* Minha Rota · Retirada de paciente da rota — modal compartilhado.
  *
- * Um modal só para os dois pontos de entrada (roteirizador
- * inteligente da etapa 5 e Solicitações). Quem chama passa a
+ * Um modal só para os pontos de entrada (Roteador atual,
+ * roteirizador inteligente da etapa 5 e Solicitações). Quem chama passa a
  * visita e a função que executa; este arquivo nunca fala com o
  * SimpliRoute nem finge sucesso: só mostra sucesso se o executor
  * responder ok, e rotula simulação quando o executor disser que
@@ -9,7 +9,7 @@
  *
  * RetiradaRota.abrir({
  *   visita: {id, paciente, rota, rotaId, posicao, horario, data},
- *   origem: 'solicitacao' | 'roteirizador',
+ *   origem: 'solicitacao' | 'roteador' | 'roteirizador',
  *   solicitacaoId, novaOrdem,           // roteirizador: ordem final
  *   executar: async (payload) => ({ok, simulado?, erro?, pendencia?, retiradaId?}),
  *   desfazer: async (retiradaId) => ({ok, simulado?, erro?}),  // opcional
@@ -34,7 +34,8 @@
     veu.className = 'rr-veu';
     veu.innerHTML =
       '<div class="rr-modal" role="dialog" aria-modal="true" aria-label="Retirar paciente da rota">' +
-      (opcoes.simulacao ? '<span class="rr-sim">Simulação · dados fictícios</span>' : '') +
+      (opcoes.simulacao ? '<span class="rr-sim">' + esc(opcoes.rotuloSimulacao || 'Simulação · dados fictícios') + '</span>' : '') +
+      (opcoes.avisoTrava ? '<div class="rr-erro on rr-pendencia" role="alert" style="margin:0 0 12px">' + esc(opcoes.avisoTrava) + '</div>' : '') +
       '<h2 class="rr-titulo">Retirar da rota</h2>' +
       '<p class="rr-sub">A visita será <b>excluída do SimpliRoute</b> e a rota renumerada e conferida. ' +
       'Dá para desfazer no mesmo dia.</p>' +

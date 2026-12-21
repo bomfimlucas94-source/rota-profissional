@@ -260,6 +260,10 @@ tr.crit td{background:#fdf1f2}
 button.rtk{cursor:pointer}button.rtk:hover{background:#efe6dc}.rtk.mud{background:#fff0d6;color:var(--pend)}.rtk.bad{background:var(--bad-bg);color:var(--bad)}.rtk.dif{background:#e8f0fb;color:#1f4e79}.rtk.ped{background:#f2e8f0;color:var(--wine)}.rtsv input{margin:0}
 .rted{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:var(--off);border-radius:8px;padding:6px 8px;margin-top:3px;font-size:11.5px}.rted label{display:flex;gap:4px;align-items:center}.rted input[type=time]{font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;width:92px}.rted input[type=number]{font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;width:54px}.rted small{color:var(--muted)}
 .rtv .ajmv{display:flex;flex-direction:column;gap:2px}.rtv .ajmv button{width:24px;height:20px;font-size:11px;line-height:1;padding:0;color:var(--ink)}
+/* Etapa 7: excluir visita direto no cartao da rota (Roteador atual, ate o roteirizador inteligente substituir) */
+.rt-excluir{width:100%;min-height:50px;margin-top:8px;border:1.5px solid #8f1d2b;background:#fff5f5;color:#8f1d2b;border-radius:12px;font:800 14.5px inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.rt-excluir:active{background:#8f1d2b;color:#fff}.rt-excluir svg{width:17px;height:17px;flex:none}
+@media(max-width:760px){.rt-excluir{min-height:54px;font-size:16px}}
 .rtst.ok{color:var(--ok);font-weight:700}.rtst.fa{color:var(--bad);font-weight:700}
 .rtfoot{position:sticky;bottom:0;margin-top:auto;background:var(--surface);border-top:1px solid var(--line);padding:7px 10px;display:flex;flex-direction:column;gap:6px;z-index:3}.rtres2{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}.rtres2 b{color:var(--ink)}.rtbt{display:flex;gap:6px;flex-wrap:wrap}
 .rtpin{border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);color:#fff;font:800 11px/1 system-ui,sans-serif;display:flex;align-items:center;justify-content:center}.rtpin.f{filter:grayscale(.5);opacity:.7}
@@ -373,6 +377,7 @@ body.cl main{max-width:none;padding:16px 24px 40px}
 </style>
 <!-- Etapa 6: roupagem Central de domingo; depois dos estilos internos para valer -->
 <link rel="stylesheet" href="aparencia-menu.css">
+<link rel="stylesheet" href="retirada-rota.css">
 </head>
 <body>
 <div id="app"></div>
@@ -1329,6 +1334,7 @@ function rtCards(){const R=AJ.d.rota,P=AJ.d.pedidos||[],sim=AJ.sim,sv=sim?new Ma
    <div class="rtb"><div class="rtt"><b>${esc(v.titulo)}</b>${mudO?`<i>era ${iAnt+1}º</i>`:''}</div>
     <div class="rta">${v.bairro?esc(v.bairro)+' · ':''}${hora}</div>
     <div class="rtks">${chips}</div>
+    ${v.feita||R.status==='finished'?'':`<button type="button" class="rt-excluir" draggable="false" data-rtexcluir="${v.id}" aria-label="Excluir visita de ${esc(v.titulo)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/></svg>Excluir visita</button>`}
     ${RT.end&&RT.end.id===String(v.id)&&!v.feita?rtEndHtml(v):''}
     ${ed?`<div class="rted"><label>De <input type="time" data-ajde="${v.id}" value="${esc(o.de)}"></label><label>até <input type="time" data-ajate="${v.id}" value="${esc(o.ate)}"></label><label>Duração <input type="number" min="5" max="240" step="5" data-ajdur="${v.id}" value="${o.duracao}"> min</label>${o.de||o.ate?`<button type="button" class="lnk" data-ajlimpa="${v.id}">tirar janela</button>`:''}${mudJ?`<small>antes: ${esc(v.de||v.ate?(v.de||'…')+'–'+(v.ate||'…'):'sem janela')}</small>`:''}<button type="button" class="lnk" data-rtjan="${v.id}">fechar</button></div>`:''}
    </div>
@@ -2205,6 +2211,39 @@ if(EMBED){addEventListener('message',e=>{if(e.origin!==PAINEL_ORIGEM||!e.data||e
  avisaPainel({tipo:'central-pronto'})}
 render();iniciarCarga();
 setInterval(()=>{if(S.token&&!S.trocar&&S.tab==='fro'&&!document.hidden&&Date.now()-F.at>55e3)carregarFrota(true)},15000);
+</script>
+<script src="retirada-rota-core.js"></script>
+<script src="retirada-rota.js"></script>
+<script>
+/* Etapa 7 (preview): excluir visita direto no cartao do Roteador atual.
+ * TRAVA LIGADA: o executor abaixo nunca chama rede nem servidor; ele
+ * sempre recusa com erro visivel. E impossivel apagar visita real
+ * testando neste preview. Ligar de verdade exige a prova do DELETE em
+ * visita ficticia, SQL e deploy da funcao retirada-rota, e o
+ * "pode subir" do Lucas. */
+document.addEventListener('mousedown',function(e){if(e.target.closest&&e.target.closest('[data-rtexcluir]'))e.stopPropagation()},true);
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-rtexcluir]');if(!b)return;
+  e.preventDefault();e.stopPropagation();
+  var id=b.getAttribute('data-rtexcluir');
+  var i=AJ.ord.findIndex(function(o){return String(o.id)===String(id)});
+  var v=ajV(id);if(!v||i<0||!AJ.d)return;
+  var r=((RT.plano&&RT.plano.rotas)||[]).find(function(x){return x.id===RT.sel});
+  var sim=AJ.sim&&AJ.sim.visitas?AJ.sim.visitas.find(function(x){return String(x.id)===String(id)}):null;
+  window.RetiradaRota.abrir({
+    visita:{id:v.id,paciente:v.titulo,
+      rota:(r?rtNome(r):AJ.d.rota.veiculo)+' · '+AJ.d.rota.veiculo,
+      rotaId:AJ.route,posicao:i+1,horario:sim?sim.chegada:(v.eta||'—'),data:AJ.data},
+    origem:'roteador',simulacao:true,
+    rotuloSimulacao:'Preview · trava ligada — nada será excluído',
+    avisoTrava:'Trava do preview: confirmar aqui não exclui visita nenhuma. '+
+      'A exclusão real só liga depois da prova em visita fictícia e do pode subir.',
+    executar:function(){return new Promise(function(res){setTimeout(function(){
+      res({ok:false,erro:'Trava do preview: nada foi excluído e nenhuma chamada saiu daqui. '+
+        'A visita continua na rota como estava.'});},350)})},
+    desfazer:function(){return Promise.resolve({ok:false,erro:'Nada a desfazer: a trava do preview não excluiu visita nenhuma.'})}
+  });
+});
 </script>
 </body>
 </html>
