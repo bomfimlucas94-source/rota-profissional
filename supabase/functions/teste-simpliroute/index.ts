@@ -71,8 +71,15 @@ Deno.serve(async (req: Request) => {
       ]);
       const sk = lista(skills.corpo), mot = lista(motoristas.corpo), vei = lista(veiculos.corpo);
       const dirceu = mot.filter((m: any) => norm(m.name).includes("dirceu")).map((m: any) => ({ id: m.id, nome: m.name, is_driver: m.is_driver }));
-      const leonardo = sk.filter((s: any) => norm(s.name || s.title).includes("leonardo") && norm(s.name || s.title).includes("vasques"))
-        .map((s: any) => ({ id: s.id, nome: s.name || s.title }));
+      const nomeSkill = (s: any) => s.name || s.title || "";
+      const leonardo = sk.filter((s: any) => norm(nomeSkill(s)).includes("leonardo") && norm(nomeSkill(s)).includes("vasques"))
+        .map((s: any) => ({ id: s.id, nome: nomeSkill(s) }));
+      // Diagnóstico (20/12): a busca exata voltou vazia; listar qualquer skill com
+      // "leonardo" OU "vasques" (norm já ignora maiúsculas e acentos), nome como cadastrado.
+      const leonardoOuVasques = sk.filter((s: any) => {
+        const n = norm(nomeSkill(s));
+        return n.includes("leonardo") || n.includes("vasques");
+      }).map((s: any) => ({ id: s.id, nome: nomeSkill(s) }));
       // Dia futuro vazio: o informado, ou o primeiro sem rotas entre +3 e +30 dias.
       let dia = String(body.data || ""), rotasDia: any[] = [];
       if (dia) {
@@ -90,6 +97,12 @@ Deno.serve(async (req: Request) => {
         ok: true, passo: 0, dia_de_teste: dia, rotas_no_dia: rotasDia.length,
         conta_status: conta.status, conta: conta.ok ? { id: conta.corpo?.id, nome: conta.corpo?.name || conta.corpo?.company_name } : conta.corpo,
         dirceu, skill_dr_leonardo_vasques: leonardo,
+        skills_leonardo_ou_vasques: leonardoOuVasques,
+        skills_total: sk.length,
+        // Se nem "leonardo" nem "vasques" aparecerem, mostra o padrão de cadastro.
+        ...(leonardoOuVasques.length === 0
+          ? { skills_amostra_nomes: sk.slice(0, 20).map((s: any) => nomeSkill(s)) }
+          : {}),
         veiculos_com_partida: vei.filter((v: any) => !v.deleted && v.location_start_latitude).slice(0, 15)
           .map((v: any) => ({ id: v.id, nome: v.name, placa: v.license_plate })),
         proximo: "Confira Dirceu, a skill e o dia vazio. Depois: acao=criar_rota com confirmacao='CRIAR ROTA TESTE'.",
