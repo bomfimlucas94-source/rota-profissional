@@ -33,6 +33,11 @@ Só dados fictícios “TESTE — APAGAR”, em dia futuro vazio. Faça os passo
 </div>
 <button onclick="rodar('conferir_rota')">5 · Conferir a rota</button>
 <div class="escrita">
+<label>Para confirmar o passo 5B, digite exatamente: <b>RENUMERAR TESTE</b>
+<input id="conf-renumerar" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RENUMERAR TESTE"></label>
+<button onclick="rodar('renumerar','RENUMERAR TESTE','conf-renumerar')">5B · Renumerar a rota (ordem 1, 2, 3… por horário)</button>
+</div>
+<div class="escrita">
 <label>Para confirmar o passo 6, digite exatamente: <b>APAGAR TESTE</b>
 <input id="conf-limpar" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="APAGAR TESTE"></label>
 <button onclick="rodar('limpar','APAGAR TESTE','conf-limpar')">6 · Limpar (apagar o teste)</button>

@@ -3,10 +3,10 @@
 // O token do SimpliRoute fica no cofre do banco (sr_token_servico) e só é lido aqui dentro.
 // Trava extra: só roda se o secret TESTE_SIMPLIROUTE_ATIVO = "1" estiver definido no Supabase.
 // Cada escrita exige confirmação digitada e só mexe em dados fictícios "TESTE — APAGAR", em dia futuro vazio.
-// acoes: "leituras" | "criar_rota" | "criar_visita" | "conferir_visita" | "encaixar" | "conferir_rota" | "limpar"
-// VERSÃO DO CÓDIGO: teste-simpliroute-v5-2026-12-20 (confira esta linha no editor do Supabase antes do Deploy;
+// acoes: "leituras" | "criar_rota" | "criar_visita" | "conferir_visita" | "encaixar" | "conferir_rota" | "renumerar" | "limpar"
+// VERSÃO DO CÓDIGO: teste-simpliroute-v6-2026-12-20 (confira esta linha no editor do Supabase antes do Deploy;
 // a resposta do passo 0 traz o mesmo marcador em "versao_funcao" — sem ele, o código colado não é este.)
-const VERSAO_FUNCAO = "teste-simpliroute-v5-2026-12-20";
+const VERSAO_FUNCAO = "teste-simpliroute-v6-2026-12-20";
 const SR = "https://api.simpliroute.com";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -280,6 +280,61 @@ Deno.serve(async (req: Request) => {
       const daRota = body.rota_id ? visitas.filter((v: any) => String(v.rota) === String(body.rota_id)) : visitas;
       return out({ ok: true, passo: 5, caminho: `listagem do dia ${dia}`, visitas_da_rota: daRota, visitas_no_dia: visitas,
         proximo: "Confira a ordem e os horários. Depois: acao=limpar com confirmacao='APAGAR TESTE'." });
+    }
+
+    // ---------- Passo 5B: renumerar a rota ----------
+    // O encaixe (passo 4) provou que o SimpliRoute aceita a visita na posição
+    // pedida, mas NÃO renumera as outras (ficaram duas com ordem 2). Aqui a
+    // Central faz o que terá de fazer sempre: ordena as visitas da rota pelo
+    // ETA e edita cada uma com a posição sequencial 1..N, mantendo o ETA,
+    // pelo mesmo PATCH do encaixe. Só mexe em visita "TESTE — APAGAR": se a
+    // rota tiver qualquer visita fora do teste, cancela antes de editar.
+    if (acao === "renumerar") {
+      if (body.confirmacao !== "RENUMERAR TESTE") return out({ ok: false, erro: "Confirmação incorreta. Nada foi alterado." });
+      const dia = String(body.data || ""), rotaId = body.rota_id;
+      if (!dataValida(dia) || !rotaId) return out({ ok: false, erro: "Informe data futura e rota_id." });
+      const resumo = (vs: any[]) => vs
+        .map((v: any) => ({ id: v.id, titulo: v.title, ordem: v.order, eta: v.estimated_time_arrival,
+          janela: [v.window_start, v.window_end], status: v.status ?? null }))
+        .sort((a: any, b: any) => (a.ordem ?? 99) - (b.ordem ?? 99) || String(a.eta || "").localeCompare(String(b.eta || "")));
+      const daRota = (vs: any[]) => vs.filter((v: any) => String(v.route) === String(rotaId));
+      const antes = daRota(await visitasDoDia(dia));
+      if (antes.length === 0) return out({ ok: false, passo: "5B", caminho: `listagem do dia ${dia}`,
+        erro: "Nenhuma visita encontrada nessa rota nesse dia. Nada foi alterado." });
+      const foraDoTeste = antes.filter((v: any) => !ehTeste(v));
+      if (foraDoTeste.length > 0) return out({ ok: false, passo: "5B", caminho: `listagem do dia ${dia}`,
+        erro: `A rota tem ${foraDoTeste.length} visita(s) fora do teste. Renumeração cancelada, nada foi alterado.`,
+        visitas_fora_do_teste: foraDoTeste.map((v: any) => v.id) });
+      const semEta = antes.filter((v: any) => !v.estimated_time_arrival);
+      if (semEta.length > 0) return out({ ok: false, passo: "5B", caminho: `listagem do dia ${dia}`,
+        erro: "Há visita de teste sem ETA; sem horário não dá para ordenar. Nada foi alterado.",
+        visitas_sem_eta: semEta.map((v: any) => v.id), antes: resumo(antes) });
+      const ordenadas = [...antes].sort((a: any, b: any) =>
+        String(a.estimated_time_arrival).localeCompare(String(b.estimated_time_arrival)));
+      const edicoes: any[] = [];
+      for (let i = 0; i < ordenadas.length; i++) {
+        const v = ordenadas[i], novaOrdem = i + 1;
+        const r = await chama("PATCH", `/v1/routes/visits/${v.id}/`,
+          { route: rotaId, order: novaOrdem, estimated_time_arrival: v.estimated_time_arrival });
+        edicoes.push({ id: v.id, titulo: v.title, ordem_antes: v.order, ordem_nova: novaOrdem,
+          eta: v.estimated_time_arrival, status: r.status, ok: r.ok, ...(r.ok ? {} : { evidencia: r.corpo }) });
+        if (!r.ok) {
+          const parcial = resumo(daRota(await visitasDoDia(dia)));
+          return out({ ok: false, passo: "5B", caminho: `listagem do dia ${dia}`,
+            erro: `SimpliRoute recusou renumerar a visita ${v.id} ("${v.title}") para a posição ${novaOrdem}. Parei aqui; as edições anteriores já valem.`,
+            antes: resumo(antes), edicoes, visitas_da_rota: parcial,
+            proximo: "Confira o estado parcial acima antes de tentar de novo ou limpar." });
+        }
+      }
+      const depois = resumo(daRota(await visitasDoDia(dia)));
+      const porEta = [...depois].sort((a: any, b: any) => String(a.eta || "").localeCompare(String(b.eta || "")));
+      const conferiu = porEta.length === ordenadas.length &&
+        porEta.every((v: any, i: number) => v.ordem === i + 1 &&
+          String(v.eta) === String(ordenadas[i].estimated_time_arrival));
+      return out({ ok: conferiu, passo: "5B", caminho: `listagem do dia ${dia}`,
+        ...(conferiu ? {} : { erro: "Editei todas, mas a releitura não confere ordem sequencial por ETA. Confira abaixo." }),
+        antes: resumo(antes), edicoes, visitas_da_rota: depois,
+        proximo: "Confira a ordem 1..N por horário. Depois: acao=limpar com confirmacao='APAGAR TESTE'." });
     }
 
     // ---------- Passo 6: limpeza ----------
