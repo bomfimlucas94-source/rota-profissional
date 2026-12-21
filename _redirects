@@ -1,3 +1,14 @@
+# Etapa 0 de segurança: arquivos internos do repo não são servidos.
+# O bloqueio que vale é o middleware escopado em functions/<pasta>/_middleware.js
+# (roda antes do asset estático). Estas regras 404 ficam como segunda camada
+# para caminhos inexistentes: sozinhas, elas NÃO vencem um arquivo existente
+# (provado no preview em 20/12/2026: o .sql respondeu 200 com conteúdo).
+# Nenhum HTML/JS referencia esses caminhos localmente (conferido por grep).
+# "Claude outputs" vai como %20: no _redirects os campos são separados por
+# espaço, então o espaço literal quebraria a regra; %20 é a forma esperada.
+/supabase/* /404.html 404
+/scripts/* /404.html 404
+/Claude%20outputs/* /404.html 404
 /logistica.html /central 301
 /logistica /central 301
 /Central /central 301
