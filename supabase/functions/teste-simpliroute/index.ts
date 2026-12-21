@@ -71,15 +71,34 @@ Deno.serve(async (req: Request) => {
       ]);
       const sk = lista(skills.corpo), mot = lista(motoristas.corpo), vei = lista(veiculos.corpo);
       const dirceu = mot.filter((m: any) => norm(m.name).includes("dirceu")).map((m: any) => ({ id: m.id, nome: m.name, is_driver: m.is_driver }));
-      const nomeSkill = (s: any) => s.name || s.title || "";
-      const leonardo = sk.filter((s: any) => norm(nomeSkill(s)).includes("leonardo") && norm(nomeSkill(s)).includes("vasques"))
-        .map((s: any) => ({ id: s.id, nome: nomeSkill(s) }));
-      // Diagnóstico (20/12): a busca exata voltou vazia; listar qualquer skill com
-      // "leonardo" OU "vasques" (norm já ignora maiúsculas e acentos), nome como cadastrado.
+      // Diagnóstico (20/12): as 91 skills voltaram, mas s.name/s.title vieram vazios —
+      // o nome NÃO mora nesses campos na resposta real. Ler de qualquer campo textual
+      // da skill (skill, skill_name, label, description, nome...) e, na falta, da
+      // string "número|nome" ou da string mais longa do objeto. A busca roda sobre
+      // TODOS os valores textuais, então acha o profissional onde quer que o nome esteja.
+      const textosSkill = (s: any): string[] => {
+        if (typeof s === "string") return [s];
+        if (!s || typeof s !== "object") return [];
+        return Object.values(s).flatMap((v: any) =>
+          typeof v === "string" ? [v] : (v && typeof v === "object" ? textosSkill(v) : []));
+      };
+      const nomeSkill = (s: any) => {
+        if (typeof s === "string") return s;
+        const direto = s?.name || s?.title || s?.skill || s?.skill_name || s?.label || s?.description || s?.nome;
+        if (direto) return String(direto);
+        const textos = textosSkill(s).filter(Boolean);
+        return textos.find((x) => x.includes("|")) ||
+          textos.sort((a, b) => b.length - a.length)[0] || "";
+      };
+      const idSkill = (s: any) => s?.id ?? s?.skill_id ?? s?.pk ?? null;
+      const buscaSkill = (s: any) => norm(textosSkill(s).join(" ") || nomeSkill(s));
+      const leonardo = sk.filter((s: any) => buscaSkill(s).includes("leonardo") && buscaSkill(s).includes("vasques"))
+        .map((s: any) => ({ id: idSkill(s), nome: nomeSkill(s) }));
+      // Listar qualquer skill com "leonardo" OU "vasques" (norm ignora maiúsculas/acentos).
       const leonardoOuVasques = sk.filter((s: any) => {
-        const n = norm(nomeSkill(s));
+        const n = buscaSkill(s);
         return n.includes("leonardo") || n.includes("vasques");
-      }).map((s: any) => ({ id: s.id, nome: nomeSkill(s) }));
+      }).map((s: any) => ({ id: idSkill(s), nome: nomeSkill(s) }));
       // Dia futuro vazio: o informado, ou o primeiro sem rotas entre +3 e +30 dias.
       let dia = String(body.data || ""), rotasDia: any[] = [];
       if (dia) {
@@ -99,6 +118,9 @@ Deno.serve(async (req: Request) => {
         dirceu, skill_dr_leonardo_vasques: leonardo,
         skills_leonardo_ou_vasques: leonardoOuVasques,
         skills_total: sk.length,
+        // Estrutura crua das 3 primeiras skills (já sem campo sensível, via limpa)
+        // para confirmar em qual campo o nome mora na resposta real da API.
+        skills_estrutura_exemplos: sk.slice(0, 3),
         // Se nem "leonardo" nem "vasques" aparecerem, mostra o padrão de cadastro.
         ...(leonardoOuVasques.length === 0
           ? { skills_amostra_nomes: sk.slice(0, 20).map((s: any) => nomeSkill(s)) }
