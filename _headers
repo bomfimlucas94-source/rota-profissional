@@ -1,0 +1,14 @@
+# Etapa 0 de segurança — cabeçalhos (Cloudflare Pages)
+# Sem X-Frame-Options e sem frame-ancestors: a Central roda em modo embed
+# dentro do Painel de Escala (escala.solarcuidados.log.br).
+# A CSP vai em Report-Only (não bloqueia nada): serve para observar violações
+# no console antes de um dia virar enforce. Origens conferidas no código:
+# fontes (fonts.googleapis.com/gstatic), Leaflet (unpkg.com), tiles OSM
+# ({s}.tile.openstreetmap.org), OSRM, Nominatim, Photon e Supabase (https+wss).
+# Links de navegação (Waze, Google Maps, WhatsApp, lojas de app) não entram
+# na CSP: são âncoras, não carregamento de recurso.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(self), camera=(self), microphone=(), payment=()
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://*.supabase.co https://unpkg.com; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://router.project-osrm.org https://nominatim.openstreetmap.org https://photon.komoot.io; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'
