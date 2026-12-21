@@ -5,6 +5,10 @@
    cartões, painéis, KPIs, tabelas, formulários, selos, listas, mapa da
    frota, conversas, modal, gaveta, aviso e celular.
    Nenhuma função muda de lugar, some ou muda de comportamento.
+   Cores do brandbook da Solar (06/2018): vinho e laranja principais;
+   creme quente #f2d1a0 e cinza quente #d7d2cb secundários, incorporados
+   a fundos, cartões, linhas, textos secundários e estados. A fonte é a
+   já aprovada no protótipo (sem troca para Gotham, decisão do Lucas).
    IMPORTANTE: este arquivo é ligado DEPOIS do <style> interno do
    central.html; antes ele vinha antes e os estilos internos anulavam
    quase tudo (era por isso que a Central parecia igual). */
@@ -12,8 +16,10 @@
 /* ===== fundação: cores e tipografia do protótipo ===== */
 :root{
   --wine:#5f0040; --wine-d:#38002a; --sun:#fbb040; --peach:#f2d1a0;
-  --bg:#faf6ef; --surface:#fffdf8; --ink:#2b1a22; --muted:#7a6871;
-  --line:#e7dccf; --warm:#d8c6b4; --off:#f6efe3;
+  --creme:#f2d1a0; --creme-claro:#f9ecd4; --creme-fundo:#fdf6ea;
+  --cinza:#d7d2cb; --cinza-claro:#efede9; --cinza-borda:#c9c2b8;
+  --bg:#faf6ef; --surface:#fffdf8; --ink:#2b1a22; --muted:#6f6a63;
+  --line:#e2dbd0; --warm:#d8c6b4; --off:#f6efe3;
   --ok:#1d6b3a; --ok-bg:#e0f0e4; --pend:#8a5a00; --pend-bg:#fdf0d7;
   --bad:#b4232b; --bad-bg:#fbe3e3;
   --serif:Georgia,'Times New Roman',serif;
@@ -24,8 +30,8 @@ html{scroll-behavior:smooth}
 html,body{background:var(--bg);color:var(--ink);
   font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px;border-radius:6px}
-::selection{background:var(--peach)}
-*{scrollbar-width:thin;scrollbar-color:#d8c6b4 transparent}
+::selection{background:var(--creme)}
+*{scrollbar-width:thin;scrollbar-color:#d7d2cb transparent}
 
 /* títulos grandes serifados, como no protótipo */
 main h2,main h3,.op-tela h3,.cad h3,.sdia-t h3,.armh,.jnform h4,.plbox h4{
@@ -67,7 +73,7 @@ body.cl{padding-left:252px}
 .clside nav button{color:var(--ink);font-size:14px;font-weight:600;padding:9px 12px;
   border-radius:12px;margin-bottom:2px;transition:background .15s,color .15s}
 .clside nav button i{width:22px;font-size:17px;color:var(--wine)}
-.clside nav button:hover{background:#f1e7da}
+.clside nav button:hover{background:var(--creme-claro)}
 .clside nav button.on{background:var(--wine);color:#fff;font-weight:700;
   box-shadow:0 6px 16px rgba(95,0,64,.28)}
 .clside nav button.on i{color:var(--sun)}
@@ -84,19 +90,19 @@ body.cl{padding-left:252px}
 .clquem{border-top:1px solid var(--line);padding:14px 4px 2px}
 .clav{background:var(--wine);color:#fff;width:40px;height:40px}
 .clquem small{color:var(--muted)}
-.clquem button{background:#f1e7da;color:var(--wine);border-radius:999px;padding:7px 14px}
-.clquem button:hover{background:#e7dccf}
+.clquem button{background:var(--creme-claro);color:var(--wine);border-radius:999px;padding:7px 14px}
+.clquem button:hover{background:var(--creme)}
 
 /* ===== Operações: busca em pílula, abas e submenus do protótipo ===== */
-.opcab{background:var(--bg);border-bottom:1px solid var(--line);padding:20px 34px 0;
+.opcab{background:linear-gradient(180deg,var(--creme-fundo),var(--bg));border-bottom:1px solid var(--line);padding:20px 34px 0;
   max-width:1320px;margin:0 auto;width:100%}
-.opbusca input{border:1.5px solid var(--warm);border-radius:999px;padding:11px 20px;
+.opbusca input{border:1.5px solid var(--cinza-borda);border-radius:999px;padding:11px 20px;
   background:var(--surface);font-size:14.5px}
 .opbusca input:focus{border-color:var(--wine);outline:3px solid rgba(251,176,64,.45)}
 .opabas{border-bottom:2px solid var(--line);gap:6px;margin-top:16px}
 .opabas button{font-size:17px;font-weight:700;padding:12px 22px;color:var(--muted);
   border-radius:14px 14px 0 0}
-.opabas button:hover{color:var(--wine);background:#f6ecdd}
+.opabas button:hover{color:var(--wine);background:var(--creme-claro)}
 .opabas button.on{background:var(--surface);color:var(--wine);border-color:var(--line);
   box-shadow:inset 0 4px 0 var(--sun)}
 .opsubs{gap:8px;padding:16px 0 18px}
@@ -107,7 +113,7 @@ body.cl{padding-left:252px}
 .op-tela{background:var(--surface);border:1px solid var(--line);border-radius:20px;
   padding:24px 26px;box-shadow:var(--sombra-sm)}
 .op-tela h3{font-size:22px;color:var(--ink)}
-.op-aviso{background:#fdf6e3;border:1px solid #ecd49a;border-radius:14px;padding:14px 16px}
+.op-aviso{background:var(--creme-fundo);border:1px solid var(--creme);border-radius:14px;padding:14px 16px}
 .op-cartao{background:var(--surface);border:1px solid var(--line);border-radius:18px;
   padding:18px 20px;box-shadow:var(--sombra-sm)}
 .op-cartao h4{font-family:var(--serif);font-size:18px}
@@ -121,7 +127,7 @@ body.cl{padding-left:252px}
 .btn.wine{background:var(--wine);border-color:var(--wine);color:#fff}
 .btn.ghost{background:var(--surface);border:1.5px solid var(--warm)}
 .btn.sm{border-radius:999px;padding:6px 14px}
-.btn:disabled{transform:none}
+.btn:disabled{transform:none;background:var(--cinza-claro);color:var(--muted);border-color:var(--cinza)}
 .lnk{color:var(--wine);font-weight:700}
 
 /* ===== cartões, painéis e barras de filtro ===== */
@@ -133,19 +139,19 @@ body.cl{padding-left:252px}
 .rt{border-left:5px solid var(--sun);overflow:hidden}
 .rt.ok{border-left-color:#2f8f4e}
 .rth{padding:16px 20px}
-.rth:hover{background:#faf2e6}
+.rth:hover{background:var(--creme-fundo)}
 ol.ls{padding:0 20px 12px}
 ol.ls li{padding:14px 0}
 .cad{padding:22px 24px}
 .cad h3{font-size:21px}
 .sdia{padding:18px 20px}
-.empty{background:var(--surface);border:1.5px dashed var(--warm);border-radius:20px;
+.empty{background:#f7f5f1;border:1.5px dashed var(--cinza);border-radius:20px;
   padding:34px 24px;text-align:center;color:var(--muted)}
 .err{border-radius:14px;padding:12px 16px}
 .resp,.lst,.just,.hant{border-radius:12px;padding:10px 14px}
 
 /* resumo e KPIs: número serifado grande, rótulo em caixa alta */
-.resumo{display:flex;gap:28px;flex-wrap:wrap;background:var(--surface);
+.resumo{display:flex;gap:28px;flex-wrap:wrap;background:linear-gradient(120deg,var(--surface),var(--creme-fundo));
   border:1px solid var(--line);border-radius:18px;padding:18px 24px;box-shadow:var(--sombra-sm)}
 .kpi b,.mnk b,.plk b,.ffk b{font-family:var(--serif);font-size:27px;line-height:1.05}
 .kpi span,.mnk span,.plk small{text-transform:uppercase;letter-spacing:.07em;
@@ -179,7 +185,7 @@ ol.ls li{padding:14px 0}
 .bd.recusada,.fst.fa{background:var(--bad-bg);color:var(--bad)}
 .bd.aplicada,.bd.apl{background:#f3e2ee;color:var(--wine)}
 .bd.questionada{background:#efe9fb;color:#4a3480}
-.jn{background:var(--peach);color:#3a2400;border-radius:8px;padding:2px 9px}
+.jn{background:var(--creme);color:#3a2400;border-radius:8px;padding:2px 9px}
 
 /* ===== formulários ===== */
 input,select,textarea{border-radius:12px}
@@ -188,7 +194,7 @@ input,select,textarea{border-radius:12px}
 .conv form input,.klist input,.klist select,.kf textarea,.rtendbus input,
 .cbar input,.mnf select,.mnf input[type=search],.pick select,.plr2 input[type=time],
 .rted input,.ajj input,.arq,.lbox input{
-  border:1.5px solid var(--warm);background:var(--surface);color:var(--ink);
+  border:1.5px solid var(--cinza-borda);background:var(--surface);color:var(--ink);
   border-radius:12px;padding:10px 14px}
 input:focus,select:focus,textarea:focus{border-color:var(--wine);
   outline:3px solid rgba(251,176,64,.45);outline-offset:0}
@@ -202,12 +208,12 @@ input[type=checkbox],input[type=radio]{accent-color:var(--wine);width:18px;heigh
 table.rel,.ajt,table.jnt,.mnt,.oct,.rtcomp table{border-collapse:collapse;width:100%}
 table.rel th,.ajt th,table.jnt th,.mnt th,.oct th,.rtcomp th,.op-tela th{
   font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);
-  font-weight:800;text-align:left;padding:14px 16px;border-bottom:2px solid var(--line);
-  background:#fbf6ec}
+  font-weight:800;text-align:left;padding:14px 16px;border-bottom:2px solid var(--creme);
+  background:var(--creme-claro)}
 table.rel td,.ajt td,table.jnt td,.mnt td,.oct td,.rtcomp td,.op-tela td{
   padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:top}
 table.rel tr:hover td,.ajt tr:hover td,table.jnt tr:hover td,.mnt tr:hover td{
-  background:#faf2e6}
+  background:var(--creme-fundo)}
 table.rel tr:last-child td,.ajt tr:last-child td,table.jnt tr:last-child td{
   border-bottom:0}
 
@@ -215,17 +221,17 @@ table.rel tr:last-child td,.ajt tr:last-child td,table.jnt tr:last-child td{
 .crow,.fr,.frc,.kit,.lci,.feqt,.ftrl,.rtv,.rtc,.rtc2,.evl li,.novl li,.arl li{
   border-radius:16px}
 .crow:hover,.fr:hover,.kit:hover,.lci:hover,.rtv:hover,.rtc:hover,.rtc2:hover{
-  background:#faf2e6}
+  background:var(--creme-fundo)}
 .crow{padding:13px 16px}
 .fr,.frc{padding:14px 16px;background:var(--surface)}
-.fr.on,.frc.on{border-color:var(--wine);box-shadow:0 0 0 2px var(--peach)}
-.frc{border-left:5px solid var(--warm)}
+.fr.on,.frc.on{border-color:var(--wine);box-shadow:0 0 0 2px var(--creme)}
+.frc{border-left:5px solid var(--cinza)}
 .frc.st-rota{border-left-color:var(--sun)}
 .frc.st-cam{border-left-color:var(--wine)}
 .frc.st-ok{border-left-color:var(--ok)}
 .frc.al{border-left-color:var(--bad)}
 .frn{border:2px solid var(--wine);width:36px;height:36px}
-.kit.on,.lci.on,.rtc2.on{background:#f7ead9;box-shadow:inset 3px 0 0 var(--sun)}
+.kit.on,.lci.on,.rtc2.on{background:var(--creme-claro);box-shadow:inset 3px 0 0 var(--sun)}
 
 /* ===== frota ao vivo: mapa grande arredondado, legenda em cartão ===== */
 #fmapa,.fmapa,.rtmapa,.lcmapa{border-radius:22px;border:1px solid var(--line);
@@ -234,23 +240,23 @@ table.rel tr:last-child td,.ajt tr:last-child td,table.jnt tr:last-child td{
   box-shadow:0 6px 20px rgba(0,0,0,.12);padding:8px 14px}
 .ffh{background:linear-gradient(120deg,var(--wine),#4a0033)}
 .ffl{background:var(--bg)}
-.fbar{height:9px;background:#efe3d3;border-radius:99px;overflow:hidden}
+.fbar{height:9px;background:var(--cinza-claro);border-radius:99px;overflow:hidden}
 .fbar i{background:linear-gradient(90deg,var(--sun),var(--ok));border-radius:99px}
 .frdots i{height:9px;border-radius:99px}
 
 /* ===== conversas: bolhas do protótipo ===== */
 .conv{padding:20px 22px}
-.conv .bb{border-radius:18px;padding:12px 16px;background:#f6efe3}
+.conv .bb{border-radius:18px;padding:12px 16px;background:var(--creme-fundo)}
 .conv .bb.cen,.conv .bb.eu{background:var(--wine);color:#fff}
 .conv .bb.med,.conv .bb.mot{background:#fff;border:1px solid var(--line)}
 
 /* ===== roteador e localizações ===== */
 .rtwrap{padding:18px 20px}
-.rtwrap.sel{border-color:var(--wine);box-shadow:0 0 0 2px var(--peach)}
+.rtwrap.sel{border-color:var(--wine);box-shadow:0 0 0 2px var(--creme)}
 .rtpn{background:var(--wine);width:28px;height:28px}
 .rtp.ok .rtpn{background:var(--ok)}
-.rtfun{background:#fbf6ec;border:1.5px dashed var(--warm);border-radius:16px;padding:14px 18px}
-.rtend,.rtprep,.rtcomp{border-radius:16px;background:#fbf6ec}
+.rtfun{background:var(--creme-fundo);border:1.5px dashed var(--creme);border-radius:16px;padding:14px 18px}
+.rtend,.rtprep,.rtcomp{border-radius:16px;background:var(--creme-fundo)}
 .lcw{padding:18px 20px}
 
 /* ===== modal, gaveta e aviso ===== */
@@ -263,11 +269,12 @@ table.rel tr:last-child td,.ajt tr:last-child td,table.jnt tr:last-child td{
 .cfgm{background:var(--surface);border:1px solid var(--line);border-radius:18px;
   box-shadow:var(--sombra);padding:10px}
 .cfgm>button{border-radius:12px;padding:10px 14px}
-.cfgm>button:hover{background:#f1e7da}
+.cfgm>button:hover{background:var(--creme-claro)}
 
 /* ===== entrada (login) no padrão do protótipo ===== */
 .login{background:linear-gradient(160deg,var(--wine),#3f002b);padding:28px}
 .lbox{background:var(--surface);color:var(--ink);border-radius:24px;padding:34px 32px;
+  border-top:6px solid var(--creme);
   box-shadow:0 24px 64px rgba(0,0,0,.35);max-width:420px}
 .lbox h1{font-family:var(--serif);font-size:30px;margin:10px 0 4px}
 .lbox p{color:var(--muted)}
