@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retirada de paciente da rota · Preview · Central de Operações</title>
+<link rel="stylesheet" href="retirada-rota.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f7f0e3;color:#2b1a22;font:400 15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  header{background:#5f0040;color:#fff;padding:18px 20px}
+  header .marca{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#fbb040;font-weight:800}
+  header h1{margin:2px 0 4px;font-size:24px}
+  header p{margin:0;color:#f3d9e8;max-width:760px}
+  main{max-width:880px;margin:0 auto;padding:18px 16px 48px}
+  .aviso{background:#fff3d6;border:1px solid #e8c97a;border-radius:14px;padding:13px 15px;margin-bottom:16px}
+  .painel{background:#fffdf8;border:1px solid #ead9c2;border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:0 6px 20px rgba(95,0,64,.06)}
+  .painel h2{margin:0 0 4px;color:#5f0040;font-size:19px}
+  .painel .sub{margin:0 0 14px;color:#6d5a63}
+  .visita{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid #efe3d2;border-radius:13px;margin-bottom:9px;background:#fff;flex-wrap:wrap}
+  .pos{width:34px;height:34px;border-radius:50%;background:#5f0040;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+  .visita .quem{flex:1;min-width:180px}
+  .visita .quem b{display:block}
+  .visita .quem span{color:#6d5a63;font-size:13.5px}
+  .btn{border-radius:999px;padding:10px 16px;font:700 14px system-ui,sans-serif;cursor:pointer;min-height:44px;border:1.5px solid #8f1d2b;background:#fff;color:#8f1d2b}
+  .btn-cheio{background:#8f1d2b;color:#fff}
+  .controles{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .controles label{font-weight:600;display:flex;gap:8px;align-items:center;min-height:44px;flex-wrap:wrap;max-width:100%}
+  select{padding:10px;border-radius:10px;border:1.5px solid #d7d2cb;font:400 15px system-ui,sans-serif;background:#fff;max-width:100%;min-width:0;flex:1}
+  .historico{margin:0;padding:0;list-style:none}
+  .historico li{padding:9px 0;border-bottom:1px solid #efe3d2}
+  .historico li:last-child{border-bottom:0}
+  .vazio{color:#6d5a63}
+  .selo{display:inline-block;background:#f1e7da;color:#5f0040;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
+  @media(max-width:560px){.visita .btn{flex:1}}
+</style>
+</head>
+<body>
+<header>
+  <div class="marca">Portal Logística · Central de Operações</div>
+  <h1>Retirada de paciente da rota</h1>
+  <p>Preview para o Lucas testar a retirada no roteirizador inteligente, com Solicitações compartilhando a mesma execução. O roteirizador inteligente vai substituir o Roteador atual, então nada foi construído nele.
+     Dados fictícios. Nada aqui exclui visita de verdade.</p>
+</header>
+<main>
+  <div class="aviso"><b>Como testar:</b> deixe a simulação ligada para ver sucesso, renumeração,
+    histórico e desfazer. Desligue a simulação e confirme de novo: a tela mostra o erro da trava
+    (execução real ainda não ligada) e nada é dado como excluído.</div>
+
+  <section class="painel" aria-label="Controles do preview">
+    <h2>Controles do preview</h2>
+    <p class="sub">Só existem neste preview; não vão para a Central.</p>
+    <div class="controles">
+      <label><input type="checkbox" id="simulacao" checked> Simulação ligada (dados fictícios)</label>
+      <label>Cenário
+        <select id="cenario">
+          <option value="sucesso">Sucesso completo</option>
+          <option value="falha-antes">Falha antes de excluir</option>
+          <option value="falha-depois">Exclui, falha ao renumerar (pendência)</option>
+        </select>
+      </label>
+      <button class="btn" id="restaurar" type="button">Restaurar rota fictícia</button>
+    </div>
+  </section>
+
+
+  <section class="painel" aria-label="Solicitações">
+    <h2>1 · Solicitações</h2>
+    <p class="sub">Pedido do profissional mantém duas etapas: aprovar não exclui; o botão de envio exclui.</p>
+    <div class="visita">
+      <div class="quem"><b>Paciente não será atendido</b>
+      <span>Paciente Fictício C · pedido do Dr. Fictício · <span class="selo">Aprovado, aguardando envio</span></span></div>
+      <button class="btn btn-cheio" id="enviar-exclusao" type="button">Enviar exclusão</button>
+    </div>
+  </section>
+
+  <section class="painel" aria-label="Roteirizador inteligente">
+    <h2>2 · Roteirizador inteligente</h2>
+    <p class="sub">Remover reotimiza o restante da rota; a confirmação envia exclusão + nova ordem juntas.
+       Aqui a reotimização é simplificada, só para ver o efeito.</p>
+    <div id="lista-roteirizador"></div>
+  </section>
+
+  <section class="painel" aria-label="Histórico">
+    <h2>Histórico de retiradas</h2>
+    <p class="sub">Quem retirou, quando, motivo, rota e posição. A cópia de desfazer vale só no mesmo dia.</p>
+    <ul class="historico" id="historico"><li class="vazio">Nenhuma retirada ainda neste preview.</li></ul>
+  </section>
+</main>
+
+<script src="retirada-rota-core.js"></script>
+<script src="retirada-rota.js"></script>
+<script>
+(function () {
+  'use strict';
+  var Core = window.RetiradaRotaCore;
+  var INICIAL = [
+    { id: 'fic-1', paciente: 'Paciente Fictício A', horario: '08:30', duracaoMin: 30, lat: -22.99, lng: -43.36, bairro: 'Barra da Tijuca (fictício)' },
+    { id: 'fic-2', paciente: 'Paciente Fictício B', horario: '09:40', duracaoMin: 30, lat: -22.97, lng: -43.34, bairro: 'Recreio (fictício)' },
+    { id: 'fic-3', paciente: 'Paciente Fictício C', horario: '10:50', duracaoMin: 45, lat: -22.95, lng: -43.33, bairro: 'Jacarepaguá (fictício)' },
+    { id: 'fic-4', paciente: 'Paciente Fictício D', horario: '12:10', duracaoMin: 30, lat: -22.93, lng: -43.31, bairro: 'Taquara (fictício)' },
+    { id: 'fic-5', paciente: 'Paciente Fictício E', horario: '13:20', duracaoMin: 30, lat: -22.91, lng: -43.30, bairro: 'Freguesia (fictício)' }
+  ];
+  var visitas, historico, copias, seq;
+  function restaurar() {
+    visitas = INICIAL.map(function (v) { return Object.assign({}, v); });
+    historico = []; copias = {}; seq = 0;
+    render();
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function lista(el, origem) {
+    el.innerHTML = visitas.length ? visitas.map(function (v, i) {
+      return '<div class="visita"><div class="pos">' + (i + 1) + '</div>' +
+        '<div class="quem"><b>' + esc(v.paciente) + '</b><span>' + esc(v.horario) + ' · ' + esc(v.bairro) + '</span></div>' +
+        '<button class="btn" type="button" data-retirar="' + origem + ':' + v.id + '">Retirar da rota</button></div>';
+    }).join('') : '<p class="vazio">Rota vazia neste preview. Restaure a rota fictícia para testar de novo.</p>';
+    el.querySelectorAll('[data-retirar]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var partes = b.getAttribute('data-retirar').split(':');
+        abrirRetirada(partes[0], partes[1]);
+      });
+    });
+  }
+  function render() {
+    lista(document.getElementById('lista-roteirizador'), 'roteirizador');
+    document.getElementById('historico').innerHTML = historico.length
+      ? historico.map(function (h) {
+          return '<li><b>' + esc(h.paciente) + '</b> · posição ' + esc(h.posicao) + ' · ' + esc(h.horario) +
+            '<br><span class="selo">' + esc(Core.rotuloMotivo(h.motivo)) + '</span> ' + esc(h.detalhe || '') +
+            '<br><small>Retirado por ' + esc(h.retirado_por) + ' em ' +
+            esc(new Date(h.retirado_em).toLocaleString('pt-BR')) + ' · origem: ' + esc(h.origem) +
+            (h.desfeita ? ' · <b>desfeita</b>' : '') + '</small></li>';
+        }).join('')
+      : '<li class="vazio">Nenhuma retirada ainda neste preview.</li>';
+  }
+
+  function simulacaoLigada() { return document.getElementById('simulacao').checked; }
+  function espera(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  /* Executor do preview. Simulação ligada: encena os passos com dados
+   * fictícios e diz que simulou. Desligada: trava segura, erro
+   * visível, nada excluído — igual ao comportamento real enquanto a
+   * execução não estiver provada e ligada. */
+  function executar(payload, visita, posicao) {
+    if (!simulacaoLigada()) {
+      return espera(300).then(function () {
+        return { ok: false, erro: 'Execução real ainda não ligada neste preview: a prova da exclusão ' +
+          'em visita fictícia aguarda autorização. Nada foi excluído; a visita continua na rota.' };
+      });
+    }
+    var cenario = document.getElementById('cenario').value;
+    return espera(500).then(function () {
+      if (cenario === 'falha-antes') {
+        var f = Core.classificarFalha('excluir');
+        return { ok: false, erro: 'Simulação de falha: o SimpliRoute recusou a exclusão. ' + f.mensagem };
+      }
+      var restantes = visitas.filter(function (v) { return v.id !== visita.id; });
+      if (payload.origem === 'roteirizador')
+        restantes = Core.reotimizarSimples(restantes, { lat: -23.00, lng: -43.37 });
+      var renumeradas = Core.renumerar(restantes.map(function (v) {
+        return { id: v.id, eta: v.horario, duracaoMin: v.duracaoMin };
+      }));
+      var porId = {};
+      renumeradas.forEach(function (r) { porId[r.id] = r; });
+      var retiradaId = 'ret-fic-' + (++seq);
+      copias[retiradaId] = { visita: Object.assign({}, visita), posicao: posicao,
+        copia: Core.copiaMinima({ id: visita.id, title: visita.paciente, route: 'rota-ficticia',
+          order: posicao, estimated_time_arrival: visita.horario }) };
+      var registro = Core.registroHistorico({
+        visitaId: visita.id, rotaId: 'rota-ficticia', paciente: visita.paciente,
+        posicao: posicao, horario: visita.horario, motivo: payload.motivo,
+        detalhe: payload.detalhe, origem: payload.origem,
+        solicitacaoId: payload.solicitacao_id
+      }, 'Lucas (preview)');
+      registro.retiradaId = retiradaId;
+      historico.unshift(registro);
+      visitas = restantes.map(function (v) {
+        return Object.assign({}, v, { horario: porId[v.id].eta });
+      });
+      render();
+      if (cenario === 'falha-depois') {
+        var p = Core.classificarFalha('renumerar');
+        return { ok: false, pendencia: p.pendencia, retiradaId: retiradaId,
+          erro: 'Simulação de falha parcial: ' + p.mensagem +
+            ' Neste preview a lista já mostra a rota sem o paciente; na Central real a pendência fica aberta até retomar.' };
+      }
+      return { ok: true, simulado: true, retiradaId: retiradaId, passos: [
+        'Cópia mínima guardada para desfazer hoje',
+        'Visita excluída (simulado)',
+        'Rota relida, renumerada 1..' + visitas.length + ' e horários recalculados',
+        'Conferência de volta: paciente fora, ordem fechada',
+        'Rota republicada no app do profissional (simulado)',
+        'Popup "entendi" para profissional e motorista (simulado)',
+        'Histórico registrado'
+      ] };
+    });
+  }
+
+  function desfazer(retiradaId) {
+    if (!simulacaoLigada())
+      return Promise.resolve({ ok: false, erro: 'Desfazer real também aguarda a execução ligada. Nada foi alterado.' });
+    return espera(400).then(function () {
+      var guardado = copias[retiradaId];
+      if (!guardado || !Core.podeDesfazer(guardado.copia))
+        return { ok: false, erro: 'Cópia de desfazer vencida (vale só no mesmo dia). A retirada continua valendo.' };
+      visitas.splice(Math.min(guardado.posicao - 1, visitas.length), 0, guardado.visita);
+      var renumeradas = Core.renumerar(visitas.map(function (v) {
+        return { id: v.id, eta: v.horario, duracaoMin: v.duracaoMin };
+      }));
+      visitas = visitas.map(function (v, i) {
+        return Object.assign({}, v, { horario: renumeradas[i].eta });
+      });
+      historico.forEach(function (h) { if (h.retiradaId === retiradaId) h.desfeita = true; });
+      delete copias[retiradaId];
+      render();
+      return { ok: true, simulado: true };
+    });
+  }
+
+  function abrirRetirada(origem, visitaId, solicitacaoId) {
+    var posicao = visitas.findIndex(function (v) { return v.id === visitaId; }) + 1;
+    var visita = visitas[posicao - 1];
+    if (!visita) return;
+    var novaOrdem = null;
+    if (origem === 'roteirizador') {
+      novaOrdem = Core.reotimizarSimples(
+        visitas.filter(function (v) { return v.id !== visitaId; }),
+        { lat: -23.00, lng: -43.37 }).map(function (v) { return v.id; });
+    }
+    window.RetiradaRota.abrir({
+      visita: { id: visita.id, paciente: visita.paciente, rota: 'Rota fictícia · Dr. Fictício',
+        rotaId: 'rota-ficticia', posicao: posicao, horario: visita.horario, data: 'hoje (fictício)' },
+      origem: origem, solicitacaoId: solicitacaoId || null, novaOrdem: novaOrdem,
+      simulacao: simulacaoLigada(),
+      executar: function (payload) { return executar(payload, visita, posicao); },
+      desfazer: desfazer
+    });
+  }
+
+  document.getElementById('enviar-exclusao').addEventListener('click', function () {
+    abrirRetirada('solicitacao', 'fic-3', 'sol-ficticia-1');
+  });
+  document.getElementById('restaurar').addEventListener('click', restaurar);
+  restaurar();
+})();
+</script>
+</body>
+</html>
