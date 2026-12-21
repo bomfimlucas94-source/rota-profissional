@@ -280,6 +280,15 @@ table.rel tr:last-child td,.ajt tr:last-child td,table.jnt tr:last-child td{
 .lbox p{color:var(--muted)}
 .lbox input{border-radius:14px;font-size:16px;padding:14px 16px}
 .lbox .btn{min-height:52px;font-size:15.5px}
+/* logos da entrada: Solar (topo) e Portal Logística (rodapé) são as
+   versões brancas, feitas para fundo vinho; sobre o cartão claro elas
+   sumiam (só o círculo laranja aparecia). Placa vinho com respiro ao
+   redor da marca, como nos cartões do menu e pede o brandbook,
+   sem mudar a cor da marca. */
+.lbox .logo,.lbox .portal{background:linear-gradient(160deg,var(--wine),#3f002b);
+  border-radius:14px;padding:14px 18px;box-shadow:0 10px 24px rgba(56,0,42,.22)}
+.lbox .logo{height:52px;width:auto;align-self:flex-start}
+.lbox .portal{height:62px;width:auto;align-self:center}
 
 /* ===== celular: gaveta clara, toque confortável, respiro ===== */
 @media (max-width:900px){
