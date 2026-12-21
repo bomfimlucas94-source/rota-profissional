@@ -4,9 +4,9 @@
 // Trava extra: só roda se o secret TESTE_SIMPLIROUTE_ATIVO = "1" estiver definido no Supabase.
 // Cada escrita exige confirmação digitada e só mexe em dados fictícios "TESTE — APAGAR", em dia futuro vazio.
 // acoes: "leituras" | "criar_rota" | "criar_visita" | "conferir_visita" | "encaixar" | "conferir_rota" | "limpar"
-// VERSÃO DO CÓDIGO: teste-simpliroute-v4-2026-12-20 (confira esta linha no editor do Supabase antes do Deploy;
+// VERSÃO DO CÓDIGO: teste-simpliroute-v5-2026-12-20 (confira esta linha no editor do Supabase antes do Deploy;
 // a resposta do passo 0 traz o mesmo marcador em "versao_funcao" — sem ele, o código colado não é este.)
-const VERSAO_FUNCAO = "teste-simpliroute-v4-2026-12-20";
+const VERSAO_FUNCAO = "teste-simpliroute-v5-2026-12-20";
 const SR = "https://api.simpliroute.com";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -207,19 +207,43 @@ Deno.serve(async (req: Request) => {
     }
 
     const visitaId = Number(body.visita_id);
-    const lerVisita = async () => chama("GET", `/v1/routes/visits/${visitaId}/`);
     const ehTeste = (v: any) => String(v?.title || "").startsWith("TESTE — APAGAR");
+    // Diagnóstico (20/12, passo 3): a visita avulsa criada (sem rota) existe,
+    // mas o GET individual responde 404 "Not found.". Então a leitura cai para
+    // a listagem de visitas do dia planejado, filtrando pelo ID (e título de
+    // teste). Nada é recriado: o teste continua com os IDs já criados.
+    const visitasDoDia = async (dia: string) =>
+      lista((await chama("GET", `/v1/routes/visits/paginated/?planned_date=${dia}&page_size=100`)).corpo);
+    const buscarVisita = async (id: number) => {
+      const g = await chama("GET", `/v1/routes/visits/${id}/`);
+      if (g.ok && g.corpo && typeof g.corpo === "object" && !Array.isArray(g.corpo))
+        return { visita: g.corpo, caminho: "GET individual /v1/routes/visits/{id}/", status_get_individual: g.status };
+      const dia = String(body.data || "");
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dia)) {
+        const doDia = await visitasDoDia(dia);
+        const achada = doDia.find((v: any) => Number(v.id) === id) ||
+          doDia.find((v: any) => ehTeste(v) && Number(v.id) === id);
+        if (achada) return { visita: achada, caminho: `listagem do dia ${dia} (GET individual deu ${g.status})`, status_get_individual: g.status };
+        return { visita: null, caminho: `não encontrada: GET individual ${g.status} e fora da listagem do dia ${dia}`, status_get_individual: g.status, total_no_dia: doDia.length };
+      }
+      return { visita: null, caminho: `não encontrada: GET individual ${g.status} e sem data para listar o dia`, status_get_individual: g.status };
+    };
+    const camposGravados = (v: any) => {
+      const campos = ["id","title","address","latitude","longitude","planned_date","window_start","window_end","window_start_2","window_end_2",
+        "duration","contact_name","contact_phone","reference","notes","skills_required","tags","visit_type","priority","priority_level","route","order","estimated_time_arrival","status"];
+      const g: any = {}; for (const c of campos) g[c] = v?.[c] ?? null; return g;
+    };
 
     // ---------- Passo 3: conferir o que gravou ----------
     if (acao === "conferir_visita") {
       if (!visitaId) return out({ ok: false, erro: "Informe visita_id." });
-      const r = await lerVisita();
-      if (!r.ok) return out({ ok: false, passo: 3, status: r.status, evidencia: r.corpo });
-      const v = r.corpo;
-      const campos = ["title","address","latitude","longitude","planned_date","window_start","window_end","window_start_2","window_end_2",
-        "duration","contact_name","contact_phone","reference","notes","skills_required","tags","visit_type","priority","priority_level","route","order","estimated_time_arrival"];
-      const gravado: any = {}; for (const c of campos) gravado[c] = v[c] ?? null;
-      return out({ ok: true, passo: 3, gravado, proximo: "Depois: acao=encaixar com visita_id, rota_id e confirmacao='ENCAIXAR TESTE'." });
+      const busca = await buscarVisita(visitaId);
+      if (!busca.visita) return out({ ok: false, passo: 3, encontrada: false, caminho: busca.caminho,
+        status_get_individual: busca.status_get_individual,
+        erro: "Visita não encontrada nem no GET individual nem na listagem do dia. Nada foi apagado nem recriado." });
+      return out({ ok: true, passo: 3, encontrada: true, caminho: busca.caminho,
+        status_get_individual: busca.status_get_individual, gravado: camposGravados(busca.visita),
+        proximo: "Depois: acao=encaixar com visita_id, rota_id e confirmacao='ENCAIXAR TESTE'." });
     }
 
     // ---------- Passo 4: encaixar na rota existente (a hipótese) ----------
@@ -227,8 +251,9 @@ Deno.serve(async (req: Request) => {
       if (body.confirmacao !== "ENCAIXAR TESTE") return out({ ok: false, erro: "Confirmação incorreta. Nada foi alterado." });
       const rotaId = body.rota_id;
       if (!visitaId || !rotaId) return out({ ok: false, erro: "Informe visita_id e rota_id." });
-      const antes = await lerVisita();
-      if (!antes.ok || !ehTeste(antes.corpo)) return out({ ok: false, erro: "Visita não é a de teste. Encaixe cancelado." });
+      const antes = await buscarVisita(visitaId);
+      if (!antes.visita || !ehTeste(antes.visita)) return out({ ok: false, passo: 4, caminho: antes.caminho,
+        erro: "Visita não é a de teste (ou não foi localizada). Encaixe cancelado, nada foi alterado." });
       let r = await chama("PATCH", `/v1/routes/visits/${visitaId}/`, { route: rotaId, order: 2, estimated_time_arrival: "10:00:00" });
       let variacao = null;
       if (!r.ok) { // uma variação documentada: campo route_id
@@ -236,10 +261,11 @@ Deno.serve(async (req: Request) => {
         variacao = { motivo: "PATCH com route recusado; tentado route_id", status_primeira: r.status, evidencia_primeira: r.corpo };
         r = r2;
       }
-      const depois = await lerVisita();
+      const depois = await buscarVisita(visitaId);
       return out({ ok: r.ok, passo: 4, status: r.status, variacao,
-        rota_antes: antes.corpo?.route ?? null, rota_depois: depois.corpo?.route ?? null,
-        ordem_depois: depois.corpo?.order ?? null, eta_depois: depois.corpo?.estimated_time_arrival ?? null,
+        caminho_antes: antes.caminho, caminho_depois: depois.caminho,
+        rota_antes: antes.visita?.route ?? null, rota_depois: depois.visita?.route ?? null,
+        ordem_depois: depois.visita?.order ?? null, eta_depois: depois.visita?.estimated_time_arrival ?? null,
         evidencia: r.corpo, proximo: "Depois: acao=conferir_rota com data e rota_id; no fim, acao=limpar." });
     }
 
@@ -247,10 +273,12 @@ Deno.serve(async (req: Request) => {
     if (acao === "conferir_rota") {
       const dia = String(body.data || "");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return out({ ok: false, erro: "Informe data." });
-      const visitas = lista((await chama("GET", `/v1/routes/visits/paginated/?planned_date=${dia}&page_size=50`)).corpo)
-        .map((v: any) => ({ id: v.id, titulo: v.title, ordem: v.order, rota: v.route, eta: v.estimated_time_arrival, janela: [v.window_start, v.window_end] }))
+      const todas = await visitasDoDia(dia);
+      const visitas = todas
+        .map((v: any) => ({ id: v.id, titulo: v.title, ordem: v.order, rota: v.route, eta: v.estimated_time_arrival, janela: [v.window_start, v.window_end], status: v.status ?? null }))
         .sort((a: any, b: any) => (a.ordem ?? 99) - (b.ordem ?? 99));
-      return out({ ok: true, passo: 5, visitas_no_dia: visitas,
+      const daRota = body.rota_id ? visitas.filter((v: any) => String(v.rota) === String(body.rota_id)) : visitas;
+      return out({ ok: true, passo: 5, caminho: `listagem do dia ${dia}`, visitas_da_rota: daRota, visitas_no_dia: visitas,
         proximo: "Confira a ordem e os horários. Depois: acao=limpar com confirmacao='APAGAR TESTE'." });
     }
 
@@ -260,11 +288,11 @@ Deno.serve(async (req: Request) => {
       const ids: number[] = [...new Set([visitaId, ...(Array.isArray(body.visitas_ids) ? body.visitas_ids.map(Number) : [])].filter(Boolean))];
       const resultado: any[] = [];
       for (const id of ids) {
-        const v = await chama("GET", `/v1/routes/visits/${id}/`);
-        if (!v.ok) { resultado.push({ id, apagada: false, motivo: "não encontrada (" + v.status + ")" }); continue; }
-        if (!ehTeste(v.corpo)) { resultado.push({ id, apagada: false, motivo: "título não é de teste — não apaguei" }); continue; }
+        const busca = await buscarVisita(id);
+        if (!busca.visita) { resultado.push({ id, apagada: false, motivo: "não encontrada", caminho: busca.caminho }); continue; }
+        if (!ehTeste(busca.visita)) { resultado.push({ id, apagada: false, motivo: "título não é de teste — não apaguei", caminho: busca.caminho }); continue; }
         const d = await chama("DELETE", `/v1/routes/visits/${id}/`);
-        resultado.push({ id, apagada: d.ok, status: d.status });
+        resultado.push({ id, apagada: d.ok, status: d.status, caminho: busca.caminho, titulo: busca.visita.title });
       }
       let rota: any = null;
       if (body.rota_id) {
