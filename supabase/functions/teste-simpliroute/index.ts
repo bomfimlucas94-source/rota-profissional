@@ -4,9 +4,9 @@
 // Trava extra: só roda se o secret TESTE_SIMPLIROUTE_ATIVO = "1" estiver definido no Supabase.
 // Cada escrita exige confirmação digitada e só mexe em dados fictícios "TESTE — APAGAR", em dia futuro vazio.
 // acoes: "leituras" | "criar_rota" | "criar_visita" | "conferir_visita" | "encaixar" | "conferir_rota" | "renumerar" | "limpar"
-// VERSÃO DO CÓDIGO: teste-simpliroute-v6-2026-12-20 (confira esta linha no editor do Supabase antes do Deploy;
+// VERSÃO DO CÓDIGO: teste-simpliroute-v7-2026-12-20 (confira esta linha no editor do Supabase antes do Deploy;
 // a resposta do passo 0 traz o mesmo marcador em "versao_funcao" — sem ele, o código colado não é este.)
-const VERSAO_FUNCAO = "teste-simpliroute-v6-2026-12-20";
+const VERSAO_FUNCAO = "teste-simpliroute-v7-2026-12-20";
 const SR = "https://api.simpliroute.com";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
