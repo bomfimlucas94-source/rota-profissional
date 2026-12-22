@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minha Rota Enfermeiro Avaliador · Implantação</title>
+<!-- minharota · Etapa 4 (preview em branch, sem produção).
+     Aplicativo do enfermeiro avaliador (menu/equipe: Implantação).
+     Regras desta tela: nenhum sistema de bastidor é citado aqui;
+     comprovante vai direto anexado à visita, nunca guardado na Central;
+     sem checklist clínico nem parecer de admissão. Dados fictícios. -->
+<style>
+:root{--wine:#5f0040;--wine-d:#3a0026;--sun:#fbb040;--bg:#f7f5f1;--surface:#fff;--ink:#2b0a1f;
+--muted:#6d5d64;--line:#e4ddd6;--ok:#1d6b3a;--ok-bg:#dff3e5;--pend:#7a4300;--pend-bg:#fff0d6;
+--bad:#8f1d2b;--bad-bg:#fbe2e5;--info-bg:#f3e2ee}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--wine-d);color:#fff;padding:14px 18px}
+header .portal{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--sun);font-weight:700}
+header h1{margin:2px 0;font-size:20px}header .quem{font-size:14px;opacity:.9}
+.preview{background:var(--pend-bg);color:var(--pend);padding:9px 18px;font-size:13px;border-bottom:1px solid var(--line)}
+main{max-width:520px;margin:0 auto;padding:14px 12px 48px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.card.nova{border:2px solid var(--sun)}
+h2{font-size:18px;margin:0 0 6px;color:var(--wine)}p{margin:6px 0}
+.sub{color:var(--muted);font-size:14px}
+.tag{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:800}
+.tag.avaliacao{background:var(--info-bg);color:var(--wine)}
+.tag.admissao{background:var(--ok-bg);color:var(--ok)}
+.tag.ambas{background:#fdeeda;color:#b25e00}
+.tag.local{background:#f3efea;color:var(--ink)}
+.seg{display:flex;gap:8px;margin:12px 0}
+.seg button{flex:1;padding:12px;border-radius:10px;border:1px solid var(--wine);background:var(--surface);color:var(--wine);font-weight:700;font-size:16px;min-height:48px;cursor:pointer}
+.seg button.on{background:var(--wine);color:#fff}
+.visita{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);
+border-radius:14px;padding:14px;margin-bottom:10px;cursor:pointer;font-family:inherit;color:var(--ink)}
+.visita.sel{border:2px solid var(--wine)}.visita.nova{border:2px solid var(--sun)}
+.visita h3{margin:6px 0 2px;font-size:17px}.visita .linha{color:var(--muted);font-size:14px}
+.mapa{position:relative;height:340px;background:linear-gradient(160deg,#f3ecdd,#e9e2d2);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+.mapa svg{position:absolute;inset:0;width:100%;height:100%}
+.ponto{position:absolute;transform:translate(-50%,-50%);background:none;border:none;cursor:pointer;text-align:center;font-family:inherit}
+.ponto i{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;
+background:var(--wine);color:#fff;font-style:normal;font-weight:800;margin:0 auto;border:2px solid #fff}
+.ponto.admissao i{background:var(--ok)}.ponto.ambas i{background:#d98f14}
+.ponto span{display:block;background:#fff;border:1px solid var(--line);border-radius:8px;padding:2px 6px;font-size:12px;margin-top:2px;white-space:nowrap}
+dl{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;margin:12px 0}
+dt{color:var(--muted);font-size:14px}dd{margin:0;font-weight:600}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{appearance:none;border:1px solid var(--wine);background:var(--surface);color:var(--wine);border-radius:10px;
+padding:12px 16px;font-size:15px;font-weight:700;cursor:pointer;min-height:48px;text-decoration:none;
+display:inline-flex;align-items:center;justify-content:center;font-family:inherit}
+.btn.prim{background:var(--wine);color:#fff}.btn.verde{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.sun{background:var(--sun);border-color:var(--sun);color:var(--wine-d)}
+.btn.perigo{border-color:var(--bad);color:var(--bad)}.btn.larga{flex:1 1 100%}
+label{font-size:13px;font-weight:700;color:var(--wine);display:block;margin-top:12px}
+input,select,textarea{width:100%;margin-top:4px;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit}
+.erro{background:var(--bad-bg);color:var(--bad);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px;font-weight:600}
+.okmsg{background:var(--ok-bg);color:var(--ok);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px;font-weight:700}
+.pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
+.p-pend{background:var(--pend-bg);color:var(--pend)}.p-info{background:var(--info-bg);color:var(--wine)}
+.popup-fundo{position:fixed;inset:0;background:rgba(43,10,31,.6);display:flex;align-items:center;justify-content:center;padding:18px;z-index:30}
+.popup{background:var(--surface);border-radius:16px;max-width:420px;width:100%;padding:20px}
+.popup h2{font-size:20px}.oculto{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="portal">Portal Logística · Central de Operações</div>
+  <h1>Minha Rota Enfermeiro Avaliador</h1>
+  <div class="quem">Implantação · Enf. avaliadora Carla Nunes (fictícia) · carro próprio</div>
+</header>
+<div class="preview"><b>Preview da etapa 4.</b> Visitas fictícias, guardadas só neste aparelho.
+Use os botões “Simular…” para ver o popup de nova visita/mudança.</div>
+<main id="app"></main>
+<div id="popup-raiz"></div>
+
+<script src="implantacao-core.js"></script>
+<script>
+"use strict";
+var C = window.ImplantacaoCore;
+var CHAVE = "minharota-etapa4-avaliador-preview-v1";
+
+function seed(){
+  return {
+    vista: "lista", sel: 1, tela: "hoje",
+    visitas: [
+      {id:1,paciente:"Maria de Lourdes Silva (fictícia)",iw:"1005",tipo:"Avaliação",local:"Hospital",
+       endereco:"Hospital Santa Casa (fictício) · Centro",hora:"09:00",telefone:"(21) 9 9000-1005",
+       medico:"Dr. Responsável Exemplo",convenio:"Amil",status:"Aguardando visita",lat:-22.9068,lng:-43.1729,x:30,y:28},
+      {id:2,paciente:"José Carlos Mendes (fictício)",iw:"1001",tipo:"Avaliação + Admissão",local:"Residência",
+       endereco:"Casa do paciente · Taquara",hora:"11:30",telefone:"(21) 9 9000-1001",
+       medico:"Dra. Responsável Exemplo",convenio:"Casse",status:"Aguardando visita",lat:-22.9219,lng:-43.3628,x:58,y:52},
+      {id:3,paciente:"Rosa Almeida (fictícia)",iw:"1012",tipo:"Admissão",local:"Residência",
+       endereco:"Casa da paciente · Jacarepaguá",hora:"14:00",telefone:"(21) 9 9000-1012",
+       medico:"Dra. Responsável Exemplo",convenio:"Outros (a definir)",status:"Aguardando visita",lat:-22.9647,lng:-43.3394,x:76,y:76}
+    ],
+    remarcadas: [],
+    popupFila: [],
+    confirmacoes: []
+  };
+}
+var estado;
+try { estado = JSON.parse(localStorage.getItem(CHAVE)) || seed(); } catch(e){ estado = seed(); }
+function salvar(){ try{ localStorage.setItem(CHAVE, JSON.stringify(estado)); }catch(e){} }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function classeTag(t){ return t==="Avaliação"?"avaliacao":t==="Admissão"?"admissao":"ambas"; }
+function tags(v){
+  return '<span class="tag '+classeTag(v.tipo)+'">'+esc(v.tipo)+'</span> '
+       + '<span class="tag local">'+(v.local==="Residência"?"Residência (casa)":"Hospital")+'</span>';
+}
+function selecionada(){ return estado.visitas.find(function(v){return v.id===estado.sel;}) || estado.visitas[0]; }
+function agoraHHMM(){ var d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+
+function listaHTML(){
+  return estado.visitas.map(function(v,i){
+    return '<button type="button" class="visita'+(estado.sel===v.id?" sel":"")+(v.nova?" nova":"")+'" data-sel="'+v.id+'">'
+      + tags(v) + ' <b>'+(i+1)+'º · '+esc(v.hora)+'</b>'
+      + '<h3>'+esc(v.paciente)+'</h3>'
+      + '<div class="linha">IW '+esc(v.iw)+' · '+esc(v.endereco)+'</div>'
+      + '<div class="linha"><b>'+esc(v.status)+'</b>'+(v.nova?" · nova na rota":"")+'</div></button>';
+  }).join("") || '<div class="card">Nenhuma visita na rota de hoje.</div>';
+}
+function mapaHTML(){
+  var pts = estado.visitas.map(function(v){return v.x+","+v.y;}).join(" ");
+  return '<div class="mapa" aria-label="Mapa esquemático das visitas (preview)">'
+    + '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts+'" fill="none" stroke="#8f1d2b" stroke-width="1.6" stroke-dasharray="3 2"/></svg>'
+    + estado.visitas.map(function(v,i){
+        return '<button type="button" class="ponto '+classeTag(v.tipo)+'" style="left:'+v.x+'%;top:'+v.y+'%" data-sel="'+v.id+'" '
+          +'aria-label="Visita '+(i+1)+', '+esc(v.tipo)+', '+esc(v.paciente)+'"><i><b>'+(i+1)+'</b></i>'
+          +'<span>'+esc(v.hora)+' · '+esc(v.tipo==="Avaliação + Admissão"?"Aval. + Adm.":v.tipo)+'</span></button>';
+      }).join("")
+    + '</div><p class="sub">Mapa esquemático do preview — pontos numerados na ordem da rota. Toque num ponto para abrir o card.</p>';
+}
+function detalheHTML(v){
+  if (!v) return "";
+  var retirada = "";
+  if (v.retirada) {
+    if (v.retirada.estado==="aguardando_aprovacao")
+      retirada = '<div class="okmsg">Retirada solicitada ('+esc(v.retirada.motivo)+') — aguardando aprovação da Central. A visita continua na sua rota.</div>';
+    else if (v.retirada.estado==="aprovada_aguardando_envio")
+      retirada = '<div class="okmsg">Retirada aprovada pela Central, aguardando o envio dela. A visita continua na sua rota até lá.</div>';
+    else if (v.retirada.estado==="recusada")
+      retirada = '<div class="erro">Retirada recusada pela Central: '+esc(v.retirada.motivoRecusa)+'</div>';
+  }
+  return '<section class="card" aria-label="Card completo da visita">'+tags(v)
+    + '<h2 style="margin-top:8px">'+esc(v.paciente)+'</h2>'
+    + '<dl><dt>Tipo</dt><dd>'+esc(v.tipo)+'</dd><dt>ID do IW</dt><dd>'+esc(v.iw)+'</dd>'
+    + '<dt>Local</dt><dd>'+(v.local==="Residência"?"Residência (casa)":"Hospital")+'</dd>'
+    + '<dt>Endereço</dt><dd>'+esc(v.endereco)+'</dd><dt>Horário</dt><dd>'+esc(v.hora)+'</dd>'
+    + '<dt>Telefone</dt><dd>'+esc(v.telefone)+'</dd><dt>Médico responsável</dt><dd>'+esc(v.medico)+'</dd>'
+    + '<dt>Convênio</dt><dd>'+esc(v.convenio)+'</dd><dt>Situação</dt><dd>'+esc(v.status)+'</dd></dl>'
+    + retirada
+    + '<div class="acoes"><a class="btn verde larga" href="'+C.telUrl(v.telefone)+'">📞 Ligar para a família</a>'
+    + '<button type="button" class="btn sun" data-nav="waze">Navegar · Waze</button>'
+    + '<button type="button" class="btn" data-nav="maps">Navegar · Maps</button>'
+    + '<button type="button" class="btn prim" data-acao="cheguei">✓ Cheguei</button>'
+    + '<button type="button" class="btn verde" data-acao="concluir">Concluir visita</button>'
+    + '<button type="button" class="btn" data-acao="remarcar">Remarcar</button>'
+    + '<button type="button" class="btn perigo" data-acao="retirada">Solicitar retirada da rota</button></div>'
+    + '<h2 style="margin-top:18px">Comprovante de reembolso</h2>'
+    + '<p class="sub">Foto de pedágio ou estacionamento anexada nesta visita. Não fica guardada na Central.</p>'
+    + '<label>Valor do comprovante (R$)<input id="comp-valor" inputmode="decimal" placeholder="0,00"></label>'
+    + '<label>Foto do comprovante<input id="comp-foto" type="file" accept="image/*"></label>'
+    + '<div class="acoes"><button type="button" class="btn larga" data-acao="comprovante">📷 Anexar comprovante à visita</button></div>'
+    + '<div id="comp-msg"></div></section>';
+}
+function hojeHTML(){
+  var h = '<section class="card"><p class="sub" style="margin:0">Rota do dia · carro próprio</p>'
+    + '<h2>'+estado.visitas.length+' visitas de implantação</h2>'
+    + '<p class="sub">Confira o card, ligue para a família e siga a ordem. Nova visita ou mudança de rota aparece em popup para você confirmar no “entendi”.</p>'
+    + '<div class="acoes"><button type="button" class="btn sun" data-acao="simular-nova">Simular nova visita</button>'
+    + '<button type="button" class="btn" data-acao="simular-mudanca">Simular mudança de rota</button></div></section>';
+  h += '<div class="seg" role="group" aria-label="Lista ou mapa">'
+     + '<button type="button" class="'+(estado.vista==="lista"?"on":"")+'" data-vista="lista">Lista</button>'
+     + '<button type="button" class="'+(estado.vista==="mapa"?"on":"")+'" data-vista="mapa">Mapa</button></div>';
+  h += estado.vista==="mapa" ? mapaHTML() : listaHTML();
+  h += detalheHTML(selecionada());
+  if (estado.confirmacoes.length) {
+    h += '<section class="card"><h2>Confirmações de visualização</h2>'
+      + estado.confirmacoes.map(function(c){
+          return '<p><span class="pill" style="background:var(--ok-bg);color:var(--ok)">✓ Visualização confirmada às '
+            + esc(c.hora)+'</span><br><b>'+esc(c.titulo)+'</b> · '+esc(c.paciente)+' · '+esc(c.detalhe)+'</p>';
+        }).join("")
+      + '<p class="sub">A Central vê esta confirmação com o horário do clique.</p></section>';
+  }
+  if (estado.remarcadas.length) {
+    h += '<section class="card"><h2>Remarcadas para amanhã</h2>'
+      + estado.remarcadas.map(function(v){
+          return '<p>'+tags(v)+' <b>'+esc(v.paciente)+'</b> · amanhã às '+esc(v.hora)
+            + (v.motivoRemarcacao ? ' · '+esc(v.motivoRemarcacao) : '')+'</p>';
+        }).join("")
+      + '<p class="sub">Entram na roteirização do dia seguinte, com o horário combinado.</p></section>';
+  }
+  h += '<p class="sub"><button type="button" class="btn" data-acao="reset" style="min-height:40px;padding:8px 12px">Restaurar visitas fictícias do preview</button></p>';
+  return h;
+}
+function remarcarHTML(){
+  var v = selecionada();
+  return '<section class="card">'+tags(v)+'<h2 style="margin-top:8px">Remarcar visita</h2>'
+    + '<p><b>'+esc(v.paciente)+'</b> · hoje às '+esc(v.hora)+'</p>'
+    + '<label>O que a família pediu?<select id="re-modo"><option value="hoje">Novo horário hoje</option>'
+    + '<option value="amanha">Enviar para outro dia</option></select></label>'
+    + '<label>Novo horário<input id="re-hora" type="time" value="15:30"></label>'
+    + '<label>Motivo<textarea id="re-motivo" placeholder="Ex.: familiar só chega à tarde"></textarea></label>'
+    + '<div id="re-msg"></div>'
+    + '<div class="acoes"><button type="button" class="btn prim larga" data-acao="remarcar-ok">Confirmar remarcação</button>'
+    + '<button type="button" class="btn larga" data-acao="voltar">‹ Voltar</button></div>'
+    + '<p class="sub">Novo horário hoje reordena a rota na hora. Outro dia entra na fila “Remarcadas para amanhã” da Implantação.</p></section>';
+}
+function retiradaHTML(){
+  var v = selecionada();
+  return '<section class="card">'+tags(v)+'<h2 style="margin-top:8px">Solicitar retirada da rota</h2>'
+    + '<p><b>'+esc(v.paciente)+'</b> · '+esc(v.endereco)+'</p>'
+    + '<label>Motivo *<select id="ret-motivo"><option value="">Escolha…</option><option>Admissão cancelada</option>'
+    + '<option>Família recusou</option><option>Visita duplicada</option><option>Paciente internado</option><option>Outro motivo</option></select></label>'
+    + '<label>Justificativa<textarea id="ret-just" placeholder="Conte o que aconteceu"></textarea></label>'
+    + '<div id="ret-msg"></div>'
+    + '<div class="acoes"><button type="button" class="btn prim larga" data-acao="retirada-ok">Enviar solicitação</button>'
+    + '<button type="button" class="btn larga" data-acao="voltar">‹ Voltar</button></div>'
+    + '<p class="sub">A visita continua na sua rota até a Central aprovar e enviar a retirada. Se recusar, o motivo volta aqui.</p></section>';
+}
+function popupHTML(){
+  var p = estado.popupFila[0];
+  if (!p) return "";
+  return '<div class="popup-fundo" role="alertdialog" aria-modal="true" aria-label="'+esc(p.titulo)+'">'
+    + '<div class="popup"><span class="tag ambas">Aviso da rota</span>'
+    + '<h2 style="margin-top:8px">'+esc(p.titulo)+'</h2>'
+    + '<p><b>'+esc(p.paciente)+'</b></p><p>'+esc(p.detalhe)+'</p>'
+    + (estado.popupFila.length>1 ? '<p class="sub">Mais '+(estado.popupFila.length-1)+' aviso(s) na fila.</p>' : '')
+    + '<div class="acoes"><button type="button" class="btn prim" data-acao="popup-ver">Ver visita</button>'
+    + '<button type="button" class="btn" data-acao="popup-ok">Entendi</button></div></div></div>';
+}
+function render(){
+  document.getElementById("app").innerHTML =
+    estado.tela==="remarcar" ? remarcarHTML() :
+    estado.tela==="retirada" ? retiradaHTML() : hojeHTML();
+  document.getElementById("popup-raiz").innerHTML = popupHTML();
+  salvar();
+}
+function confirmarPopupAtual(){
+  var c = C.confirmarPopup(estado.popupFila, [], new Date().toISOString());
+  if (c) estado.confirmacoes.unshift({titulo:c.titulo, paciente:c.paciente, detalhe:c.detalhe, hora:agoraHHMM()});
+  return c;
+}
+
+document.addEventListener("click", function(ev){
+  var sel = ev.target.closest("[data-sel]");
+  if (sel) { estado.sel = Number(sel.dataset.sel); estado.tela="hoje"; render(); return; }
+  var vista = ev.target.closest("[data-vista]");
+  if (vista) { estado.vista = vista.dataset.vista; render(); return; }
+  var nav = ev.target.closest("[data-nav]");
+  if (nav) {
+    var v = selecionada(); if (!v) return;
+    if (nav.dataset.nav==="maps") { window.location.href = C.mapsUrl(v); return; }
+    /* Waze: esquema direto do app, sem nova aba; se o app não abrir, volta para a web. */
+    var d = C.wazeDestino(v), saiu = false;
+    var aoSair = function(){ saiu = true; };
+    document.addEventListener("visibilitychange", aoSair, {once:true});
+    window.location.href = d.app;
+    setTimeout(function(){ if (!saiu && !document.hidden) window.location.href = d.web; }, 1200);
+    return;
+  }
+  var b = ev.target.closest("[data-acao]");
+  if (!b) return;
+  var a = b.dataset.acao, v2 = selecionada();
+  if (a==="cheguei" && v2) { v2.status = "Chegou ao local às " + agoraHHMM(); render(); }
+  if (a==="concluir" && v2) { v2.status = "Visita concluída às " + agoraHHMM(); v2.nova = false; render(); }
+  if (a==="remarcar") { estado.tela = "remarcar"; render(); }
+  if (a==="retirada") { estado.tela = "retirada"; render(); }
+  if (a==="voltar") { estado.tela = "hoje"; render(); }
+  if (a==="reset") { estado = seed(); render(); }
+  if (a==="remarcar-ok" && v2) {
+    try {
+      var r = C.remarcar(estado.visitas, estado.remarcadas, v2.id, {
+        modo: document.getElementById("re-modo").value,
+        hora: document.getElementById("re-hora").value,
+        motivo: document.getElementById("re-motivo").value.trim()
+      });
+      if (r.destino==="amanha" && estado.visitas[0]) estado.sel = estado.visitas[0].id;
+      estado.tela = "hoje"; render();
+    } catch(e){ document.getElementById("re-msg").innerHTML = '<div class="erro">'+esc(e.message)+'</div>'; }
+  }
+  if (a==="retirada-ok" && v2) {
+    try {
+      C.solicitarRetirada(v2, document.getElementById("ret-motivo").value,
+                          document.getElementById("ret-just").value.trim());
+      estado.tela = "hoje"; render();
+    } catch(e){ document.getElementById("ret-msg").innerHTML = '<div class="erro">'+esc(e.message)+'</div>'; }
+  }
+  if (a==="comprovante" && v2) {
+    var foto = document.getElementById("comp-foto").files[0];
+    var valor = document.getElementById("comp-valor").value.trim();
+    var msg = document.getElementById("comp-msg");
+    if (!foto) { msg.innerHTML = '<div class="erro">Escolha a foto do comprovante primeiro.</div>'; return; }
+    msg.innerHTML = '<p class="sub">Enviando comprovante anexado à visita…</p>';
+    C.enviarComprovante(v2, foto, valor)
+      .then(function(){ msg.innerHTML = '<div class="okmsg">✓ Comprovante anexado à visita.</div>'; })
+      .catch(function(erro){
+        /* Falha segura: arquivo não guardado em lugar nenhum. */
+        document.getElementById("comp-foto").value = "";
+        msg.innerHTML = '<div class="erro" role="alert">⚠ '+esc(erro.message)+'</div>';
+      });
+  }
+  if (a==="simular-nova") {
+    var nova = {id: 100 + estado.visitas.length, paciente:"Carlos Alberto Souza (fictício)", iw:"1004",
+      tipo:"Avaliação", local:"Hospital", endereco:"Hospital Exemplo · Barra da Tijuca", hora:"16:30",
+      telefone:"(21) 9 9000-1004", medico:"Dr. Responsável Exemplo", convenio:"Bradesco",
+      status:"Nova na rota", nova:true, lat:-22.9999, lng:-43.3650, x:44, y:64};
+    estado.visitas.push(nova);
+    estado.visitas.sort(function(x,y){return String(x.hora).localeCompare(String(y.hora));});
+    C.enfileirarPopup(estado.popupFila, {titulo:"Nova visita adicionada", paciente:nova.paciente,
+      detalhe:"Avaliação · Hospital · hoje às 16:30 · Hospital Exemplo · Barra da Tijuca", visitaId:nova.id});
+    render();
+  }
+  if (a==="simular-mudanca" && v2) {
+    C.enfileirarPopup(estado.popupFila, {titulo:"Mudança na sua rota", paciente:v2.paciente,
+      detalhe:"Horário alterado pela Central para as "+v2.hora+". Confira o card.", visitaId:v2.id});
+    render();
+  }
+  if (a==="popup-ok") { confirmarPopupAtual(); render(); }
+  if (a==="popup-ver") {
+    var p = estado.popupFila[0];
+    confirmarPopupAtual();
+    if (p && p.visitaId) { estado.sel = p.visitaId; estado.vista = "lista"; }
+    estado.tela = "hoje"; render();
+  }
+});
+render();
+</script>
+</body>
+</html>
