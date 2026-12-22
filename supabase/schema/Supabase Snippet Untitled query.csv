@@ -1,0 +1,1651 @@
+esquema,funcao,definicao,permissoes
+app_rota,_area_esp,"CREATE OR REPLACE FUNCTION app_rota._area_esp(esp text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+AS $function$
+  select case when lower(coalesce(esp,'')) like '%enferm%' then 'enfermagem' else 'medica' end $function$
+",null
+app_rota,_area_perfil,"CREATE OR REPLACE FUNCTION app_rota._area_perfil(p text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+AS $function$
+  select case p when 'adm_medico' then 'medica' when 'adm_enfermagem' then 'enfermagem' end $function$
+",null
+app_rota,_canal_json,"CREATE OR REPLACE FUNCTION app_rota._canal_json(p_tipo text, p_uid bigint)
+ RETURNS json
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+  select coalesce(json_agg(x order by x.em), '[]'::json) from (
+    select m.id, m.em, m.de, m.autor, m.texto, false aviso from app_rota.canal_msgs m where m.tipo = p_tipo and m.uid = p_uid and m.em > now() - interval '60 days'
+    union all
+    select -a.id, a.em, 'logistica', a.autor, a.texto, true from app_rota.canal_avisos a
+     where a.em > now() - interval '30 days' and (a.para = 'todos' or a.para = case p_tipo when 'motorista' then 'motoristas' else 'profissionais' end)
+       and a.em >= coalesce((select min(em) from app_rota.canal_msgs where false), '-infinity')
+  ) x $function$
+",null
+app_rota,_canal_nao_lidas,"CREATE OR REPLACE FUNCTION app_rota._canal_nao_lidas(p_tipo text, p_uid bigint)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+  with l as (select coalesce((select lido_usuario from app_rota.canal_lido where tipo = p_tipo and uid = p_uid), now() - interval '7 days') t)
+  select ((select count(*) from app_rota.canal_msgs m, l where m.tipo = p_tipo and m.uid = p_uid and m.de = 'logistica' and m.em > l.t)
+        + (select count(*) from app_rota.canal_avisos a, l where a.em > l.t and (a.para = 'todos' or a.para = case p_tipo when 'motorista' then 'motoristas' else 'profissionais' end)))::int $function$
+",null
+app_rota,_canal_notifica,"CREATE OR REPLACE FUNCTION app_rota._canal_notifica()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+begin
+  begin
+    perform net.http_post(url := 'https://sizbevhqreaccxrlimup.supabase.co/functions/v1/push-central',
+      body := case when tg_table_name = 'canal_avisos' then jsonb_build_object('aviso', new.id) else jsonb_build_object('canal', new.id) end,
+      headers := '{""Content-Type"":""application/json""}'::jsonb);
+  exception when others then null; end;
+  return new;
+end $function$
+",null
+app_rota,_canal_pode,"CREATE OR REPLACE FUNCTION app_rota._canal_pode(p_token text, p_tipo text, p_uid bigint)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+AS $function$
+  select case when app_rota._area_perfil(app_rota._sessao_perfil(p_token)) is null then true
+              else p_tipo = 'profissional' and exists (select 1 from app_rota.profissionais p where p.id = p_uid
+                     and app_rota._area_esp(p.especialidade) = app_rota._area_perfil(app_rota._sessao_perfil(p_token))) end $function$
+",null
+app_rota,_chat_aberta,"CREATE OR REPLACE FUNCTION app_rota._chat_aberta(p_data date)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'app_rota'
+AS $function$
+  select p_data between app_rota._hoje() and app_rota._hoje() + 1 $function$
+",null
+app_rota,_chat_json,"CREATE OR REPLACE FUNCTION app_rota._chat_json(p_rota bigint)
+ RETURNS json
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'app_rota'
+AS $function$
+  select coalesce(json_agg(json_build_object('id', c.id, 'de', c.de, 'autor', c.autor, 'texto', c.texto, 'pronta', c.pronta, 'em', c.em, 'lida_med', c.lida_med, 'lida_mot', c.lida_mot) order by c.id), '[]'::json)
+  from app_rota.chat_msgs c where c.rota_id = p_rota $function$
+",null
+app_rota,_chat_notifica_mot,"CREATE OR REPLACE FUNCTION app_rota._chat_notifica_mot()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+begin
+  if new.de <> 'motorista' then
+    begin
+      perform net.http_post(url := 'https://sizbevhqreaccxrlimup.supabase.co/functions/v1/push-central', body := jsonb_build_object('chatmot', new.id), headers := '{""Content-Type"":""application/json""}'::jsonb);
+    exception when others then null; end;
+  end if;
+  return new;
+end $function$
+",null
+app_rota,_dist_m,"CREATE OR REPLACE FUNCTION app_rota._dist_m(a double precision, b double precision, c double precision, d double precision)
+ RETURNS integer
+ LANGUAGE sql
+ IMMUTABLE
+AS $function$
+  select case when a is null or b is null or c is null or d is null then null else round(2*6371000*asin(sqrt(power(sin(radians(c-a)/2),2)+cos(radians(a))*cos(radians(c))*power(sin(radians(d-b)/2),2))))::int end $function$
+",null
+app_rota,_evo_status,"CREATE OR REPLACE FUNCTION app_rota._evo_status(v app_rota.evo_visitas, biw timestamp with time zone)
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+AS $function$
+  select case
+    when v.evo_em is not null then case when v.evo_em - v.checkout <= interval '24 hours' then 'no_prazo' else 'fora_prazo' end
+    when v.checkout is null then 'sem_vinculo'
+    when biw is not null and v.checkout > biw then 'aguardando'
+    when not v.vinculo then 'sem_vinculo'
+    when now() - v.checkout > interval '24 hours' then 'atrasada'
+    else 'pendente' end
+$function$
+",null
+app_rota,_gt,"CREATE OR REPLACE FUNCTION app_rota._gt(p_method text, p_params jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public', 'extensions'
+AS $function$
+declare c json := public.srv_geotab_cred(); a jsonb; cred jsonb; srv text; r jsonb;
+begin
+  perform extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '20000');
+  select content::jsonb into a from extensions.http(('POST','https://my.geotab.com/apiv1',null,'application/json',
+    json_build_object('method','Authenticate','params',json_build_object('database','Solar_cuidados','userName',c->>'u','password',c->>'p'))::text)::extensions.http_request);
+  if a ? 'error' then return jsonb_build_object('erro', a->'error'->>'message'); end if;
+  cred := a->'result'->'credentials';
+  srv := coalesce(nullif(a->'result'->>'path','ThisServer'),'my.geotab.com');
+  select content::jsonb into r from extensions.http(('POST','https://'||srv||'/apiv1',null,'application/json',
+    json_build_object('method',p_method,'params',p_params || jsonb_build_object('credentials',cred))::text)::extensions.http_request);
+  return r;
+end $function$
+",postgres=X/postgres
+app_rota,_hoje,"CREATE OR REPLACE FUNCTION app_rota._hoje()
+ RETURNS date
+ LANGUAGE sql
+ STABLE
+AS $function$ select (now() at time zone 'America/Sao_Paulo')::date $function$
+",null
+app_rota,_jan_antes,"CREATE OR REPLACE FUNCTION app_rota._jan_antes()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+begin
+  new.paciente := left(btrim(regexp_replace(regexp_replace(new.paciente, '^\s*paciente\s*:\s*', '', 'i'), '\s+', ' ', 'g')), 160);
+  new.paciente_norm := app_rota._pac_norm(new.paciente);
+  if new.paciente_norm is null then raise exception 'Informe o nome do paciente.'; end if;
+  new.id_consulta := nullif(regexp_replace(coalesce(new.id_consulta,''), '\D', '', 'g'), '');
+  new.observacao := nullif(btrim(coalesce(new.observacao,'')), '');
+  if new.janela_de is not null and new.janela_ate is not null and new.janela_ate <= new.janela_de then
+    raise exception 'O fim da janela precisa ser depois do início.';
+  end if;
+  if tg_op = 'UPDATE' then new.atualizado_em := now(); new.criado_em := old.criado_em; new.criado_por := old.criado_por; end if;
+  return new;
+end $function$
+",null
+app_rota,_jan_hist,"CREATE OR REPLACE FUNCTION app_rota._jan_hist()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+declare a jsonb; d jsonb; ac text;
+begin
+  d := jsonb_build_object('paciente', new.paciente, 'id_consulta', new.id_consulta, 'de', to_char(new.janela_de,'HH24:MI'), 'ate', to_char(new.janela_ate,'HH24:MI'), 'ativo', new.ativo, 'observacao', new.observacao);
+  if tg_op = 'INSERT' then
+    insert into app_rota.janelas_pacientes_hist(janela_id, por, acao, depois) values (new.id, coalesce(new.criado_por, new.atualizado_por), 'criado', d);
+    return new;
+  end if;
+  a := jsonb_build_object('paciente', old.paciente, 'id_consulta', old.id_consulta, 'de', to_char(old.janela_de,'HH24:MI'), 'ate', to_char(old.janela_ate,'HH24:MI'), 'ativo', old.ativo, 'observacao', old.observacao);
+  if a = d then return new; end if;
+  ac := case when old.ativo and not new.ativo then 'desativado' when not old.ativo and new.ativo then 'reativado' else 'alterado' end;
+  insert into app_rota.janelas_pacientes_hist(janela_id, por, acao, antes, depois) values (new.id, new.atualizado_por, ac, a, d);
+  return new;
+end $function$
+",null
+app_rota,_lists_de,"CREATE OR REPLACE FUNCTION app_rota._lists_de(p_pac text)
+ RETURNS json
+ LANGUAGE sql
+ STABLE
+AS $function$
+  select coalesce(json_agg(json_build_object('de', to_char(l.de,'HH24:MI'), 'ate', to_char(l.ate,'HH24:MI'), 'consulta', l.id_consulta) order by l.de, l.ate), '[]'::json)
+    from (select distinct on (de, ate) * from app_rota.lists_janelas where paciente_norm = app_rota._pac_norm(p_pac) order by de, ate, id) l $function$
+",null
+app_rota,_mot_leitura,"CREATE OR REPLACE FUNCTION app_rota._mot_leitura(p_token text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+  select coalesce((select s.leitura from app_rota.mot_sessoes s where s.token = p_token), false) $function$
+",null
+app_rota,_mot_rotas,"CREATE OR REPLACE FUNCTION app_rota._mot_rotas(p_mot bigint)
+ RETURNS SETOF app_rota.rotas
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'app_rota'
+AS $function$
+  select r.* from app_rota.rotas r, app_rota.mot_app m
+  where m.id = p_mot and r.data = app_rota._hoje() and r.profissional_id is not null
+    and ((m.sr_id is not null and r.sr_driver_id = m.sr_id) or (r.motorista is not null and app_rota._nome_casa(m.nome, r.motorista)))
+$function$
+",null
+app_rota,_mot_rotas_chat,"CREATE OR REPLACE FUNCTION app_rota._mot_rotas_chat(p_mot bigint)
+ RETURNS SETOF app_rota.rotas
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'app_rota'
+AS $function$
+  select r.* from app_rota.rotas r, app_rota.mot_app m
+  where m.id = p_mot and app_rota._chat_aberta(r.data) and r.profissional_id is not null
+    and ((m.sr_id is not null and r.sr_driver_id = m.sr_id) or (r.motorista is not null and app_rota._nome_casa(m.nome, r.motorista)))
+$function$
+",null
+app_rota,_mot_sessao,"CREATE OR REPLACE FUNCTION app_rota._mot_sessao(p_token text)
+ RETURNS bigint
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+  select s.motorista_id from app_rota.mot_sessoes s join app_rota.mot_app m on m.id = s.motorista_id
+  where s.token = p_token and s.expira_em > now() and m.ativo and not m.trocar_pin and not s.leitura $function$
+",null
+app_rota,_mot_sessao_ler,"CREATE OR REPLACE FUNCTION app_rota._mot_sessao_ler(p_token text)
+ RETURNS bigint
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+  select s.motorista_id from app_rota.mot_sessoes s join app_rota.mot_app m on m.id = s.motorista_id
+  where s.token = p_token and s.expira_em > now() and m.ativo and (s.leitura or not m.trocar_pin) $function$
+",null
+app_rota,_municipio,"CREATE OR REPLACE FUNCTION app_rota._municipio(p_lat double precision, p_lng double precision)
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'app_rota', 'extensions', 'public'
+AS $function$
+  select m.nome from app_rota.municipios_rj m
+   where p_lat is not null and p_lng is not null and extensions.st_contains(m.geom, extensions.st_setsrid(extensions.st_point(p_lng, p_lat), 4326)) limit 1 $function$
+",null
+app_rota,_nome_casa,"CREATE OR REPLACE FUNCTION app_rota._nome_casa(a text, b text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ IMMUTABLE
+AS $function$
+declare x text[] := app_rota._nome_norm(a); y text[] := app_rota._nome_norm(b); c text[]; l text[];
+begin
+  if cardinality(x)=0 or cardinality(y)=0 then return false; end if;
+  if x = y then return true; end if;
+  if x[1] <> y[1] or x[cardinality(x)] <> y[cardinality(y)] then return false; end if;
+  if cardinality(x) < cardinality(y) then c := x; l := y; else c := y; l := x; end if;
+  return c <@ l;
+end $function$
+",null
+app_rota,_nome_norm,"CREATE OR REPLACE FUNCTION app_rota._nome_norm(s text)
+ RETURNS text[]
+ LANGUAGE sql
+ IMMUTABLE
+AS $function$
+  select coalesce(array_agg(w order by o), '{}') from unnest(regexp_split_to_array(
+    trim(regexp_replace(lower(extensions.unaccent(coalesce(s,''))), '[^a-z ]', ' ', 'g')), '\s+')) with ordinality t(w,o)
+  where w <> '' and w not in ('da','de','do','das','dos','e','dr','dra')
+$function$
+",null
+app_rota,_pac_norm,"CREATE OR REPLACE FUNCTION app_rota._pac_norm(t text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+AS $function$
+  select nullif(btrim(regexp_replace(regexp_replace(lower(translate(coalesce(t,''),
+    'ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ', 'AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn')),
+    '^\s*paciente\s*:\s*', ''), '\s+', ' ', 'g')), '') $function$
+",null
+app_rota,_pin_fraco,"CREATE OR REPLACE FUNCTION app_rota._pin_fraco(n text)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
+AS $function$
+  select n !~ '^\d{4,6}$' or n ~ '^(\d)\1+$' or '0123456789' like '%'||n||'%' or '9876543210' like '%'||n||'%' $function$
+",null
+app_rota,_resp_med,"CREATE OR REPLACE FUNCTION app_rota._resp_med(r jsonb)
+ RETURNS jsonb
+ LANGUAGE sql
+ IMMUTABLE
+AS $function$
+  select coalesce(r, '[""Estou descendo"",""Pode me aguardar 5 minutos?"",""Obrigado!""]'::jsonb) $function$
+",null
+app_rota,_resp_mot,"CREATE OR REPLACE FUNCTION app_rota._resp_mot(r jsonb)
+ RETURNS jsonb
+ LANGUAGE sql
+ IMMUTABLE
+AS $function$
+  select coalesce(r, '[""Saindo agora"",""Chego em 5 min"",""Trânsito, vou atrasar"",""Cheguei, estou na portaria""]'::jsonb) $function$
+",null
+app_rota,_rotulo_bairro,"CREATE OR REPLACE FUNCTION app_rota._rotulo_bairro(p_bairro text, p_mun text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+AS $function$
+  select case when p_mun is null or lower(extensions.unaccent(p_mun)) = 'rio de janeiro' then coalesce(p_bairro,'')
+              when coalesce(trim(split_part(p_bairro,' · ',1)),'') = '' or lower(extensions.unaccent(trim(split_part(p_bairro,' · ',1)))) = lower(extensions.unaccent(p_mun)) then p_mun
+              else trim(split_part(p_bairro,' · ',1)) || ' · ' || p_mun end $function$
+",null
+app_rota,_sessao,"CREATE OR REPLACE FUNCTION app_rota._sessao(p_token text)
+ RETURNS bigint
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota'
+AS $function$
+  select s.profissional_id from app_rota.sessoes s join app_rota.profissionais p on p.id = s.profissional_id
+  where s.token = p_token and s.expira_em > now() and p.ativo and not p.trocar_pin and not s.leitura $function$
+",postgres=X/postgres
+app_rota,_sessao_eq,"CREATE OR REPLACE FUNCTION app_rota._sessao_eq(p_token text)
+ RETURNS bigint
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota'
+AS $function$
+  select s.equipe_id from app_rota.sessoes_equipe s join app_rota.equipe e on e.id = s.equipe_id
+  where s.token = p_token and s.expira_em > now() and e.ativo and not e.trocar_pin $function$
+",postgres=X/postgres
+app_rota,_sessao_ler,"CREATE OR REPLACE FUNCTION app_rota._sessao_ler(p_token text)
+ RETURNS bigint
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota'
+AS $function$
+  select s.profissional_id from app_rota.sessoes s join app_rota.profissionais p on p.id = s.profissional_id
+  where s.token = p_token and s.expira_em > now() and p.ativo and (s.leitura or not p.trocar_pin) $function$
+",null
+app_rota,_sessao_log,"CREATE OR REPLACE FUNCTION app_rota._sessao_log(p_token text)
+ RETURNS bigint
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota'
+AS $function$
+  select s.equipe_id from app_rota.sessoes_equipe s join app_rota.equipe e on e.id = s.equipe_id
+  where s.token = p_token and s.expira_em > now() and e.ativo and not e.trocar_pin and e.perfil = 'logistica' $function$
+",null
+app_rota,_sessao_perfil,"CREATE OR REPLACE FUNCTION app_rota._sessao_perfil(p_token text)
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+AS $function$
+  select e.perfil from app_rota.sessoes_equipe s join app_rota.equipe e on e.id = s.equipe_id
+   where s.token = p_token and s.expira_em > now() and e.ativo and not e.trocar_pin $function$
+",null
+app_rota,_sol_notifica,"CREATE OR REPLACE FUNCTION app_rota._sol_notifica()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare corpo jsonb;
+begin
+  if coalesce(new.teste, false) then return new; end if;
+  if tg_op = 'INSERT' then corpo := jsonb_build_object('sol', new.id);
+  elsif new.status = 'pendente' and old.status = 'questionada' and new.justificado_em is not null then corpo := jsonb_build_object('sol', new.id);
+  elsif new.status = 'questionada' and new.questionado_em is distinct from old.questionado_em then corpo := jsonb_build_object('quest', new.id);
+  end if;
+  if corpo is not null then
+    begin
+      perform net.http_post(url := 'https://sizbevhqreaccxrlimup.supabase.co/functions/v1/push-central', body := corpo,
+                            headers := '{""Content-Type"":""application/json""}'::jsonb);
+    exception when others then null;
+    end;
+  end if;
+  return new;
+end $function$
+",null
+app_rota,_sol_resp_ins,"CREATE OR REPLACE FUNCTION app_rota._sol_resp_ins()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota'
+AS $function$
+begin
+  if new.resp_status is null and not coalesce(new.teste,false) and app_rota._tem_responsavel(new.especialidade) then new.resp_status := 'aguardando'; end if;
+  return new;
+end $function$
+",null
+app_rota,_subs_mot,"CREATE OR REPLACE FUNCTION app_rota._subs_mot(p_mid bigint)
+ RETURNS json
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+  select coalesce(json_agg(json_build_object('endpoint', p.endpoint, 'keys', json_build_object('p256dh', p.p256dh, 'auth', p.auth), 'mot', true)), '[]')
+  from app_rota.push_mot p where p_mid is null or p.motorista_id = p_mid $function$
+",null
+app_rota,_subs_prof,"CREATE OR REPLACE FUNCTION app_rota._subs_prof(p_pid bigint)
+ RETURNS json
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+  select coalesce(json_agg(json_build_object('endpoint', p.endpoint, 'keys', json_build_object('p256dh', p.p256dh, 'auth', p.auth))), '[]')
+  from app_rota.push_subs p where p_pid is null or p.profissional_id = p_pid $function$
+",null
+app_rota,_tem_responsavel,"CREATE OR REPLACE FUNCTION app_rota._tem_responsavel(esp text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'app_rota'
+AS $function$
+  select exists(select 1 from app_rota.equipe e where e.ativo and app_rota._area_perfil(e.perfil) = app_rota._area_esp(esp)) $function$
+",null
+app_rota,_ts_br,"CREATE OR REPLACE FUNCTION app_rota._ts_br(s text)
+ RETURNS timestamp with time zone
+ LANGUAGE plpgsql
+ IMMUTABLE
+AS $function$
+begin
+  if s is null or s !~ '^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}' then return null; end if;
+  return (replace(substr(s,1,16),'T',' ')::timestamp) at time zone 'America/Sao_Paulo';
+exception when others then return null; end $function$
+",null
+app_rota,_turno_libera_auto,"CREATE OR REPLACE FUNCTION app_rota._turno_libera_auto()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+begin
+  if new.liberado_em is null and new.saiu_em is null and (coalesce(new.critico,false) or new.inspecao_id = 'local') then
+    new.liberado_em := now();
+    new.liberado_por := 'Automático';
+    new.liberacao_obs := 'Defeitos não bloqueiam o carro: seguem no relatório de Manutenção.';
+  end if;
+  return new;
+end $function$
+",null
+app_rota,_turno_parado,"CREATE OR REPLACE FUNCTION app_rota._turno_parado(t app_rota.mot_turnos)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+AS $function$
+  select t.saiu_em is null and t.liberado_em is null and t.device_id is not null
+    and t.inspecao_id is null and t.entrou_em < now() - interval '10 minutes' $function$
+",null
+app_rota,_ym_atual,"CREATE OR REPLACE FUNCTION app_rota._ym_atual()
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+AS $function$ select to_char(app_rota._hoje(), 'YYYY-MM') $function$
+",null
+app_rota,mot_auto_encerrar,"CREATE OR REPLACE FUNCTION app_rota.mot_auto_encerrar()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare t record; r jsonb; n int := 0;
+begin
+  for t in select * from app_rota.mot_turnos where saiu_em is null and entrou_em < now() - interval '14 hours' loop
+    r := null;
+    if t.device_id is not null then
+      r := app_rota._gt('Add', jsonb_build_object('typeName','DriverChange','entity',jsonb_build_object('device',jsonb_build_object('id',t.device_id),'driver','UnknownDriverId','type','Driver','dateTime',to_char(now() at time zone 'UTC','YYYY-MM-DD""T""HH24:MI:SS""Z""'))));
+    end if;
+    update app_rota.mot_turnos set saiu_em = now(), saiu_dc = r->>'result', auto_encerrado = true where id = t.id;
+    insert into app_rota.integracao_log(motorista_id, acao, ok, detalhe) values (t.motorista_id, 'geotab_auto_encerrar', r is null or r ? 'result', left(coalesce(r::text,'terceirizado'), 500));
+    n := n + 1;
+  end loop;
+  return n;
+end $function$
+",postgres=X/postgres
+app_rota,mot_derrubar_22h,"CREATE OR REPLACE FUNCTION app_rota.mot_derrubar_22h()
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare t record; r jsonb; nt int := 0; ns int;
+begin
+  for t in select * from app_rota.mot_turnos where saiu_em is null loop
+    r := null;
+    if t.device_id is not null then
+      begin
+        r := app_rota._gt('Add', jsonb_build_object('typeName','DriverChange','entity',jsonb_build_object('device',jsonb_build_object('id',t.device_id),'driver','UnknownDriverId','type','Driver','dateTime',to_char(now() at time zone 'UTC','YYYY-MM-DD""T""HH24:MI:SS""Z""'))));
+      exception when others then r := jsonb_build_object('erro', sqlerrm);
+      end;
+    end if;
+    update app_rota.mot_turnos set saiu_em = now(), saiu_dc = r->>'result', auto_encerrado = true where id = t.id;
+    insert into app_rota.integracao_log(motorista_id, acao, ok, detalhe) values (t.motorista_id, 'derrubar_00h_geotab', r is null or r ? 'result', left(coalesce(r::text,'terceirizado'), 500));
+    nt := nt + 1;
+  end loop;
+  delete from app_rota.mot_sessoes; get diagnostics ns = row_count;
+  -- posições do celular: guarda 30 dias
+  delete from app_rota.mot_posicoes where em < now() - interval '30 days';
+  insert into app_rota.integracao_log(motorista_id, acao, ok, detalhe) values (null, 'derrubar_00h', true, json_build_object('sessoes', ns, 'turnos', nt)::text);
+  return json_build_object('sessoes', ns, 'turnos', nt);
+end $function$
+",null
+app_rota,sincronizar_evolucoes,"CREATE OR REPLACE FUNCTION app_rota.sincronizar_evolucoes()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public', 'extensions'
+AS $function$
+declare
+  tk text; base text := 'https://api.cloudflare.com/client/v4/accounts/c3227d8e7f7db82626dca5fbe7843597/storage/kv/namespaces/d4c97f3e57b049c5927b3f72110efe78/values/';
+  rc record; re record; rx record; c jsonb; e jsonb; cc jsonb; inf jsonb; n int;
+begin
+  select decrypted_secret into tk from vault.decrypted_secrets where name = 'cf_kv_token';
+  if tk is null then
+    update app_rota.evo_meta set erro = 'Token do Cloudflare ainda não cadastrado.', sincronizado_em = now() where id=1;
+    return jsonb_build_object('ok', false, 'erro', 'sem_token');
+  end if;
+  perform extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '60000');
+  select status, content into rc from extensions.http(('GET', base||'consultas.json', array[extensions.http_header('Authorization','Bearer '||tk)], null, null)::extensions.http_request);
+  select status, content into re from extensions.http(('GET', base||'evolucoes.json', array[extensions.http_header('Authorization','Bearer '||tk)], null, null)::extensions.http_request);
+  select status, content into rx from extensions.http(('GET', base||'evolucoes%3Aconc', array[extensions.http_header('Authorization','Bearer '||tk)], null, null)::extensions.http_request);
+  if rc.status <> 200 or re.status <> 200 then
+    update app_rota.evo_meta set erro = 'Cloudflare respondeu '||rc.status||'/'||re.status, sincronizado_em = now() where id=1;
+    return jsonb_build_object('ok', false, 'erro', 'http '||rc.status||'/'||re.status);
+  end if;
+  c := rc.content::jsonb; e := re.content::jsonb;
+  cc := case when rx.status = 200 then rx.content::jsonb end;
+  inf := coalesce(e->'inf', '{}'::jsonb);
+
+  -- evoluções: id da consulta -> data do registro (só a data, nada do conteúdo)
+  create temp table if not exists _evo(id text primary key, dt text) on commit drop;
+  truncate _evo;
+  insert into _evo select r->>0, max(nullif(r->>1,'')) from jsonb_array_elements(e->'rows') r where r->>0 is not null group by 1 on conflict do nothing;
+  if cc is not null and cc->>'base' = e->>'atualizado' then
+    insert into _evo select r->>0, max(nullif(r->>1,'')) from jsonb_array_elements(cc->'rows') r where r->>0 is not null group by 1 on conflict do nothing;
+    inf := coalesce(cc->'inf','{}'::jsonb) || inf;
+  end if;
+
+  insert into app_rota.evo_visitas as v (sr_visit_id, data, tipo, paciente, profissional, checkout, ref, vinculo, evo_em, atualizado_em)
+  select (r->>8)::bigint, (r->>0)::date, r->>2, r->>4, r->>5, app_rota._ts_br(r->>6),
+         coalesce(ev.id, nullif(r->>7,'')), ev.id is not null, app_rota._ts_br(ev.dt), now()
+    from jsonb_array_elements(c->'rows') r
+    left join lateral (select x.id, x.dt from _evo x
+                        where x.id = nullif(r->>7,'') or x.id = (inf->(r->>8))->>0 limit 1) ev on true
+   where r->>2 = 'Médica' and (r->>0)::date >= current_date - 90 and (r->>8) ~ '^\d+$'
+  on conflict (sr_visit_id) do update set data=excluded.data, tipo=excluded.tipo, paciente=excluded.paciente, profissional=excluded.profissional,
+     checkout=excluded.checkout, ref=excluded.ref, vinculo=excluded.vinculo, evo_em=excluded.evo_em, atualizado_em=now();
+  get diagnostics n = row_count;
+  delete from app_rota.evo_visitas where data < current_date - 90;
+
+  update app_rota.evo_meta set base_iw = app_rota._ts_br(e->>'base_iw'), evol_atualizado = e->>'atualizado', cons_atualizado = c->>'atualizado',
+         sincronizado_em = now(), linhas = n, erro = null where id=1;
+  return jsonb_build_object('ok', true, 'linhas', n, 'base_iw', e->>'base_iw', 'evolucoes', e->>'atualizado');
+exception when others then
+  update app_rota.evo_meta set erro = left(sqlerrm,300), sincronizado_em = now() where id=1;
+  return jsonb_build_object('ok', false, 'erro', sqlerrm);
+end $function$
+",postgres=X/postgres
+app_rota,sr_codriver_integracao,"CREATE OR REPLACE FUNCTION app_rota.sr_codriver_integracao(p_dia date, p_user bigint DEFAULT 624091)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public', 'extensions'
+AS $function$
+declare tk text; resp record; j jsonb; nxt text; todas jsonb := '[]'; rotas text[] := '{}'; rid text; cd jsonb; n_add int := 0; n_err int := 0; i int := 0; det text := '';
+begin
+  select decrypted_secret into tk from vault.decrypted_secrets where name = 'simpliroute_token';
+  if tk is null then return json_build_object('ok', false, 'erro', 'sem token'); end if;
+  perform extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '20000');
+  nxt := 'https://api.simpliroute.com/v1/routes/visits/paginated/?planned_date=' || p_dia || '&page_size=500';
+  while nxt is not null and i < 20 loop
+    i := i + 1;
+    select status, content into resp from extensions.http(('GET', nxt, array[extensions.http_header('Authorization','Token '||tk)], null, null)::extensions.http_request);
+    exit when resp.status <> 200;
+    j := resp.content::jsonb;
+    todas := todas || coalesce(j->'results', '[]');
+    nxt := nullif(j->>'next', '');
+    if nxt is not null then nxt := regexp_replace(nxt, '^https?://[^/]+', 'https://api.simpliroute.com'); end if;
+  end loop;
+  with v as (select x from jsonb_array_elements(todas) x),
+       refs as (select distinct x->>'reference' r from v where x->>'visit_type' = 'med_visit' and coalesce(x->>'reference','') <> '')
+  select coalesce(array_agg(distinct x->>'route'), '{}') into rotas from v
+   where coalesce(x->>'route','') <> ''
+     and (x->>'visit_type' = 'med_visit' or (coalesce(x->>'visit_type','') = '' and x->>'reference' in (select r from refs)));
+  foreach rid in array rotas loop
+    select status, content into resp from extensions.http(('GET', 'https://api.simpliroute.com/v1/routes/routes/'||rid||'/', array[extensions.http_header('Authorization','Token '||tk)], null, null)::extensions.http_request);
+    if resp.status <> 200 then n_err := n_err + 1; det := det || rid || ':get ' || resp.status || '; '; continue; end if;
+    cd := coalesce((resp.content::jsonb)->'codrivers', '[]'::jsonb);
+    if cd @> to_jsonb(p_user) or cd @> jsonb_build_array(p_user) then continue; end if;
+    select status, content into resp from extensions.http(('PATCH', 'https://api.simpliroute.com/v1/routes/routes/'||rid||'/', array[extensions.http_header('Authorization','Token '||tk)], 'application/json', json_build_object('codrivers', cd || jsonb_build_array(p_user))::text)::extensions.http_request);
+    if resp.status = 200 then n_add := n_add + 1; else n_err := n_err + 1; det := det || rid || ':patch ' || resp.status || '; '; end if;
+  end loop;
+  insert into sr_codriver_log(dia, rotas, adicionados, erros, detalhe) values (p_dia, coalesce(array_length(rotas,1),0), n_add, n_err, nullif(det,''));
+  return json_build_object('ok', true, 'dia', p_dia, 'rotas', coalesce(array_length(rotas,1),0), 'adicionados', n_add, 'erros', n_err);
+end $function$
+",postgres=X/postgres
+app_rota,sr_zonas_sync,"CREATE OR REPLACE FUNCTION app_rota.sr_zonas_sync()
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public', 'extensions'
+AS $function$
+declare r record; j jsonb; n int;
+begin
+  select * into r from extensions.http((('GET','https://api.simpliroute.com/v1/zones/',
+    array[extensions.http_header('Authorization','Token '||(select decrypted_secret from vault.decrypted_secrets where name='simpliroute_token'))],null,null)::extensions.http_request));
+  if r.status <> 200 then return json_build_object('ok',false,'erro','SimpliRoute respondeu '||r.status); end if;
+  j := r.content::jsonb;
+  create temp table _z on commit drop as
+    select (e->>'id')::bigint id,
+      trim(case when position(' - ' in e->>'name')>0 then substr(e->>'name', position(' - ' in e->>'name')+3) else e->>'name' end) nome,
+      upper(trim(case when position(' - ' in e->>'name')>0 then split_part(e->>'name',' - ',1) else 'OUTRA' end)) tipo,
+      extensions.st_makevalid(extensions.st_setsrid(extensions.st_makepolygon(extensions.st_makeline(array(
+        select extensions.st_makepoint((c->>'lng')::float,(c->>'lat')::float) from jsonb_array_elements(e->'coordinates'||jsonb_build_array(e->'coordinates'->0)) c))),4326)) geom
+    from jsonb_array_elements(j) e
+    where coalesce((e->>'enabled')::boolean,true) and jsonb_array_length(e->'coordinates')>=3;
+  delete from app_rota.sr_zonas z where not exists(select 1 from _z where _z.id=z.id);
+  insert into app_rota.sr_zonas(id,nome,tipo,geom,atualizado_em) select id,nome,tipo,geom,now() from _z
+    on conflict(id) do update set nome=excluded.nome,tipo=excluded.tipo,geom=excluded.geom,atualizado_em=now();
+  get diagnostics n = row_count;
+  insert into app_rota.sr_zonas_tipos(tipo,risco) select distinct tipo, tipo not in ('NEUTRA','OUTRA') from _z on conflict do nothing;
+  return json_build_object('ok',true,'zonas',n);
+end $function$
+",postgres=X/postgres
+public,anexos_para_limpar,"CREATE OR REPLACE FUNCTION public.anexos_para_limpar()
+ RETURNS TABLE(id bigint, anexo_path text)
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select m.id, m.anexo_path
+  from public.mensagens m join public.entregas e on e.id = m.entrega_id
+  where m.anexo_path is not null and not m.anexo_removido
+    and (e.dados->>'col')::int in (3,4)
+    and coalesce(to_timestamp(nullif(e.dados->>'etapaDesde','')::bigint/1000.0), e.atualizado_em) < now() - interval '10 days'
+  limit 500
+$function$
+","postgres=X/postgres, service_role=X/postgres"
+public,app_canal,"CREATE OR REPLACE FUNCTION public.app_canal(p_token text, p_ler boolean DEFAULT true)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare pid bigint := app_rota._sessao_ler(p_token); ler boolean; n int;
+begin
+  if pid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  ler := exists (select 1 from app_rota.sessoes x where x.token = p_token and x.leitura);
+  n := app_rota._canal_nao_lidas('profissional', pid);
+  if not coalesce(p_ler, true) then return json_build_object('ok', true, 'nao_lidas', n); end if;
+  if not ler then insert into app_rota.canal_lido(tipo, uid, lido_usuario) values ('profissional', pid, now()) on conflict (tipo, uid) do update set lido_usuario = now(); n := 0; end if;
+  return json_build_object('ok', true, 'nao_lidas', n, 'msgs', app_rota._canal_json('profissional', pid));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_canal_enviar,"CREATE OR REPLACE FUNCTION public.app_canal_enviar(p_token text, p_texto text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare pid bigint := app_rota._sessao(p_token); t text := trim(coalesce(p_texto,'')); nm text; nid bigint;
+begin
+  if pid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if t = '' then return json_build_object('ok', false, 'erro', 'Escreva a mensagem.'); end if;
+  if length(t) > 200
+     or (length(t) - length(regexp_replace(t, '[,;/\n]', '', 'g'))) >= 3
+     or (select count(*) from regexp_matches(t, '(^|\s)\d{1,2}\s*[-.)º°]', 'g')) >= 2
+     or (select count(*) from regexp_matches(t, '[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zçãõáéíóúâêô]{2,}', 'g')) >= 6 then
+    return json_build_object('ok', false, 'erro', 'Não envie listas de pacientes por aqui. Use ""Indicar necessidade do paciente"" na rota, até as 15h do dia anterior.');
+  end if;
+  select nome into nm from app_rota.profissionais where id = pid;
+  insert into app_rota.canal_msgs(tipo, uid, de, autor, autor_id, texto) values ('profissional', pid, 'usuario', nm, pid, t) returning id into nid;
+  insert into app_rota.canal_lido(tipo, uid, lido_usuario) values ('profissional', pid, now()) on conflict (tipo, uid) do update set lido_usuario = now();
+  return json_build_object('ok', true, 'id', nid, 'msgs', app_rota._canal_json('profissional', pid));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_chat,"CREATE OR REPLACE FUNCTION public.app_chat(p_token text, p_rota bigint)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare pid bigint := app_rota._sessao_ler(p_token); ro app_rota.rotas; mot text; ler boolean;
+begin
+  if pid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  select * into ro from app_rota.rotas where id = p_rota and profissional_id = pid;
+  if not found then return json_build_object('ok', false, 'erro', 'Rota não encontrada.'); end if;
+  ler := exists (select 1 from app_rota.sessoes x where x.token = p_token and x.leitura);
+  if not ler then update app_rota.chat_msgs set lida_med = now() where rota_id = ro.id and de <> 'medico' and lida_med is null; end if;
+  select m.nome into mot from app_rota.mot_app m where m.ativo and ((m.sr_id is not null and m.sr_id = ro.sr_driver_id) or (ro.motorista is not null and app_rota._nome_casa(m.nome, ro.motorista))) limit 1;
+  return json_build_object('ok', true, 'aberta', app_rota._chat_aberta(ro.data), 'amanha', ro.data > app_rota._hoje(), 'motorista', coalesce(mot, ro.motorista), 'motorista_app', mot is not null, 'placa', ro.placa,
+    'msgs', app_rota._chat_json(ro.id), 'respostas', (select app_rota._resp_med(respostas) from app_rota.profissionais where id = pid));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_chat_enviar,"CREATE OR REPLACE FUNCTION public.app_chat_enviar(p_token text, p_rota bigint, p_texto text, p_pronta boolean DEFAULT false)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare pid bigint := app_rota._sessao(p_token); ro app_rota.rotas; t text := trim(coalesce(p_texto,'')); nm text;
+begin
+  if pid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if t = '' then return json_build_object('ok', false, 'erro', 'Escreva a mensagem.'); end if;
+  select * into ro from app_rota.rotas where id = p_rota and profissional_id = pid;
+  if not found then return json_build_object('ok', false, 'erro', 'Rota não encontrada.'); end if;
+  if not app_rota._chat_aberta(ro.data) then return json_build_object('ok', false, 'erro', 'A conversa fica aberta na véspera e no dia da rota.'); end if;
+  select nome into nm from app_rota.profissionais where id = pid;
+  insert into app_rota.chat_msgs (rota_id, de, autor, autor_id, texto, pronta) values (ro.id, 'medico', nm, pid, left(t,500), coalesce(p_pronta,false));
+  return json_build_object('ok', true, 'msgs', app_rota._chat_json(ro.id));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_chat_resumo,"CREATE OR REPLACE FUNCTION public.app_chat_resumo(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare pid bigint := app_rota._sessao_ler(p_token);
+begin
+  if pid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return json_build_object('ok', true, 'rotas', (select coalesce(json_agg(json_build_object('id', r.id, 'nao_lidas',
+      (select count(*) from app_rota.chat_msgs c where c.rota_id = r.id and c.de <> 'medico' and c.lida_med is null),
+      'msgs', (select count(*) from app_rota.chat_msgs c where c.rota_id = r.id))), '[]'::json)
+    from app_rota.rotas r where r.profissional_id = pid and app_rota._chat_aberta(r.data)));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_confirmar,"CREATE OR REPLACE FUNCTION public.app_confirmar(p_token text, p_rota bigint)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare pid bigint := app_rota._sessao(p_token);
+begin
+  if pid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  update app_rota.rotas set confirmado_em = now() where id = p_rota and profissional_id = pid;
+  return json_build_object('ok', found);
+end $function$
+","postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_evolucoes_pendentes,"CREATE OR REPLACE FUNCTION public.app_evolucoes_pendentes(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public', 'extensions'
+AS $function$
+declare pid bigint := app_rota._sessao_ler(p_token); nome text; m app_rota.evo_meta; lst json;
+begin
+  if pid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  select p.nome into nome from app_rota.profissionais p where p.id = pid;
+  select * into m from app_rota.evo_meta where id=1;
+  select coalesce(json_agg(json_build_object('paciente', v.paciente, 'data', v.data, 'checkout', v.checkout,
+           'dias', floor(extract(epoch from now() - v.checkout)/86400)::int) order by v.checkout), '[]'::json)
+    into lst
+    from app_rota.evo_visitas v
+   where v.data >= current_date - 60 and app_rota._nome_casa(v.profissional, nome) and app_rota._evo_status(v, m.base_iw) = 'atrasada';
+  return json_build_object('ok', true, 'atrasadas', lst, 'base_iw', m.base_iw);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_justificar,"CREATE OR REPLACE FUNCTION public.app_justificar(p_token text, p_id bigint, p_texto text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare pid bigint := app_rota._sessao(p_token); t text := trim(coalesce(p_texto,''));
+        motivos text[] := array[
+          'Tratamento com horário marcado (ex.: diálise, quimioterapia)',
+          'Procedimento ou curativo com horário definido',
+          'Medicação com horário definido',
+          'Jejum ou coleta de exame',
+          'Paciente só pode ser atendido em parte do dia',
+          'Acompanhante ou cuidador disponível só em certo horário',
+          'Área de risco',
+          'Paciente vai à escola pela manhã/tarde',
+          'Terapia externa',
+          'Outro motivo clínico'];
+begin
+  if pid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if not (t = any(motivos)) then return json_build_object('ok', false, 'erro', 'Escolha o motivo na lista.'); end if;
+  update app_rota.solicitacoes s set justificativa = t, justificado_em = now(), status = 'pendente', notificado_em = null
+   where s.id = p_id and s.status = 'questionada'
+     and exists (select 1 from app_rota.rotas ro where ro.id = s.rota_id and ro.profissional_id = pid);
+  if not found then return json_build_object('ok', false, 'erro', 'Pedido não encontrado ou já respondido.'); end if;
+  return json_build_object('ok', true);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_login,"CREATE OR REPLACE FUNCTION public.app_login(p_celular text, p_pin text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'extensions', 'public'
+AS $function$
+declare v app_rota.profissionais; m app_rota.mot_app; t text; cel text := regexp_replace(coalesce(p_celular,''), '\D', '', 'g');
+begin
+  select * into v from app_rota.profissionais where celular = cel and ativo;
+  if not found then
+    select * into m from app_rota.mot_app where celular = cel and ativo;
+    if not found then return json_build_object('ok', false, 'erro', 'Celular ou PIN incorretos.'); end if;
+    if m.bloqueado_ate is not null and m.bloqueado_ate > now() then
+      return json_build_object('ok', false, 'erro', 'Muitas tentativas. Tente de novo em 15 minutos ou fale com a logística.'); end if;
+    if m.pin_hash <> crypt(coalesce(p_pin,''), m.pin_hash) then
+      update app_rota.mot_app set falhas = falhas + 1, bloqueado_ate = case when falhas + 1 >= 5 then now() + interval '15 minutes' else null end where id = m.id;
+      return json_build_object('ok', false, 'erro', 'Celular ou PIN incorretos.'); end if;
+    update app_rota.mot_app set falhas = 0, bloqueado_ate = null where id = m.id;
+    t := encode(gen_random_bytes(24), 'hex');
+    insert into app_rota.mot_sessoes (token, motorista_id) values (t, m.id);
+    delete from app_rota.mot_sessoes where expira_em < now();
+    return json_build_object('ok', true, 'tipo', 'motorista', 'token', t, 'nome', m.nome, 'trocar_pin', m.trocar_pin);
+  end if;
+  if v.bloqueado_ate is not null and v.bloqueado_ate > now() then
+    return json_build_object('ok', false, 'erro', 'Muitas tentativas. Tente de novo em 15 minutos ou fale com a logística.');
+  end if;
+  if v.pin_hash <> crypt(coalesce(p_pin,''), v.pin_hash) then
+    update app_rota.profissionais set falhas = falhas + 1,
+      bloqueado_ate = case when falhas + 1 >= 5 then now() + interval '15 minutes' else null end where id = v.id;
+    return json_build_object('ok', false, 'erro', 'Celular ou PIN incorretos.');
+  end if;
+  update app_rota.profissionais set falhas = 0, bloqueado_ate = null where id = v.id;
+  t := encode(gen_random_bytes(24), 'hex');
+  insert into app_rota.sessoes (token, profissional_id) values (t, v.id);
+  delete from app_rota.sessoes where expira_em < now();
+  return json_build_object('ok', true, 'tipo', 'profissional', 'token', t, 'nome', v.nome, 'especialidade', v.especialidade, 'trocar_pin', v.trocar_pin);
+end $function$
+","postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_minhas_rotas,"CREATE OR REPLACE FUNCTION public.app_minhas_rotas(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare pid bigint := app_rota._sessao_ler(p_token); r json;
+begin
+  if pid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  update app_rota.rotas set visto_em = now() where profissional_id = pid and visto_em is null and not exists (select 1 from app_rota.sessoes x where x.token = p_token and x.leitura) and data >= current_date - 1;
+  select coalesce(json_agg(x order by x.data), '[]'::json) into r from (
+    select ro.id, ro.data, ro.placa, ro.motorista, ro.especialidade, ro.print, ro.pacientes, ro.confirmado_em, ro.atualizado_em,
+      to_char(ro.prev_inicio,'HH24:MI') prev_inicio,
+      case when ro.data = (now() at time zone 'America/Sao_Paulo')::date and ro.motorista is not null then
+        coalesce((select m.celular from app_rota.motoristas m where m.ativo and app_rota._nome_casa(m.nome, ro.motorista) order by m.id desc limit 1), ro.mot_fone) end mot_fone, ro.sr_inicio, (ro.cd_lat is not null) tem_cd,
+      case when (ro.mot_ativo_em at time zone 'America/Sao_Paulo')::date = ro.data then ro.mot_ativo_em end mot_ativo_em,
+      (select round(avg(extract(epoch from ((t.inicio at time zone 'America/Sao_Paulo') - (t.dia + t.prev_inicio))) / 60))::int
+         from app_rota.terc_rotas t where t.motorista = ro.motorista and t.inicio is not null and t.prev_inicio is not null
+           and t.dia between ro.data - 30 and ro.data - 1
+           and abs(extract(epoch from ((t.inicio at time zone 'America/Sao_Paulo') - (t.dia + t.prev_inicio)))) < 3*3600) atraso_medio,
+      (select count(*) from app_rota.terc_rotas t where t.motorista = ro.motorista and t.inicio is not null and t.prev_inicio is not null and t.dia between ro.data - 30 and ro.data - 1) hist_n,
+      (select coalesce(json_agg(json_build_object('id', s.id, 'ordem', s.paciente_ordem, 'paciente', s.paciente, 'tipo', s.tipo,
+          'de', to_char(s.horario_de,'HH24:MI'), 'ate', to_char(s.horario_ate,'HH24:MI'), 'motivo', s.motivo, 'status', s.status,
+          'resposta', s.resposta, 'criado_em', s.criado_em, 'respondido_em', s.respondido_em, 'justificativa', s.justificativa, 'questionado_em', s.questionado_em) order by s.criado_em desc), '[]'::json)
+        from app_rota.solicitacoes s where s.rota_id = ro.id) as pedidos
+    from app_rota.rotas ro where ro.profissional_id = pid and ro.data >= current_date - 1
+  ) x;
+  return json_build_object('ok', true, 'nome', (select nome from app_rota.profissionais where id = pid), 'rotas', r);
+end $function$
+","postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_pedir,"CREATE OR REPLACE FUNCTION public.app_pedir(p_token text, p_rota bigint, p_ordem integer, p_tipo text, p_de text, p_ate text, p_motivo text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare pid bigint := app_rota._sessao(p_token); ro app_rota.rotas; pac jsonb; nid bigint;
+        motivos text[] := array[
+          'Tratamento com horário marcado (ex.: diálise, quimioterapia)',
+          'Procedimento ou curativo com horário definido',
+          'Medicação com horário definido',
+          'Jejum ou coleta de exame',
+          'Paciente só pode ser atendido em parte do dia',
+          'Acompanhante ou cuidador disponível só em certo horário',
+          'Área de risco',
+          'Paciente vai à escola pela manhã/tarde',
+          'Terapia externa',
+          'Outro motivo clínico'];
+begin
+  if pid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  select * into ro from app_rota.rotas where id = p_rota and profissional_id = pid;
+  if not found then return json_build_object('ok', false, 'erro', 'Rota não encontrada.'); end if;
+  -- prazo: até as 15h (Brasília) do dia anterior à rota
+  if (now() at time zone 'America/Sao_Paulo') >= ((ro.data::date - 1)::timestamp + interval '15 hours') then
+    return json_build_object('ok', false, 'erro', 'O prazo de pedidos para esta rota encerrou (era até as 15h do dia anterior).'); end if;
+  if p_tipo not in ('horario_fixo','nao_antes','nao_atender') then
+    return json_build_object('ok', false, 'erro', 'Tipo de pedido inválido.'); end if;
+  if not (coalesce(p_motivo,'') = any(motivos)) then
+    return json_build_object('ok', false, 'erro', 'Escolha o motivo na lista.'); end if;
+  select e into pac from jsonb_array_elements(ro.pacientes) e where (e->>'ordem')::int = p_ordem limit 1;
+  if pac is null then return json_build_object('ok', false, 'erro', 'Paciente não encontrado na rota.'); end if;
+  insert into app_rota.solicitacoes (data_rota, placa, profissional, especialidade, paciente, bairro, tipo, horario_de, horario_ate, motivo, rota_id, paciente_ordem)
+  values (ro.data, ro.placa, ro.profissional, ro.especialidade, pac->>'nome', pac->>'bairro', p_tipo,
+    nullif(p_de,'')::time, nullif(p_ate,'')::time, p_motivo, ro.id, p_ordem)
+  returning id into nid;
+  return json_build_object('ok', true, 'id', nid);
+end $function$
+","postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_push_erro,"CREATE OR REPLACE FUNCTION public.app_push_erro(p_token text, p_etapa text, p_msg text, p_nav text)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+  insert into app_rota.push_erros(profissional_id, etapa, msg, navegador)
+  select app_rota._sessao_ler(p_token), left(p_etapa,40), left(p_msg,300), left(p_nav,300)
+  where (select count(*) from app_rota.push_erros where em > now() - interval '1 hour') < 200 $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_push_salvar,"CREATE OR REPLACE FUNCTION public.app_push_salvar(p_token text, p_sub jsonb)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare pid bigint := app_rota._sessao(p_token); ep text := p_sub->>'endpoint';
+begin
+  if pid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if ep is null or ep !~ '^https://' or p_sub->'keys'->>'p256dh' is null or p_sub->'keys'->>'auth' is null then return json_build_object('ok', false, 'erro', 'Inscrição inválida.'); end if;
+  insert into app_rota.push_subs(endpoint, profissional_id, p256dh, auth) values (ep, pid, p_sub->'keys'->>'p256dh', p_sub->'keys'->>'auth')
+  on conflict (endpoint) do update set profissional_id = excluded.profissional_id, p256dh = excluded.p256dh, auth = excluded.auth, falhas = 0;
+  return json_build_object('ok', true);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_respostas_salvar,"CREATE OR REPLACE FUNCTION public.app_respostas_salvar(p_token text, p_lista jsonb)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare pid bigint := app_rota._sessao(p_token); l jsonb;
+begin
+  if pid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  select coalesce(jsonb_agg(left(trim(x),80)), '[]'::jsonb) into l from (select jsonb_array_elements_text(coalesce(p_lista,'[]'::jsonb)) x limit 6) y where trim(x) <> '';
+  update app_rota.profissionais set respostas = l where id = pid;
+  return json_build_object('ok', true, 'respostas', l);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_rota_motorista,"CREATE OR REPLACE FUNCTION public.app_rota_motorista(p_token text, p_rota bigint)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare pid bigint := app_rota._sessao_ler(p_token); r app_rota.rotas;
+begin
+  if pid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  select * into r from app_rota.rotas where id = p_rota and profissional_id = pid;
+  if not found then return json_build_object('ok', false, 'erro', 'Rota não encontrada.'); end if;
+  if r.data <> (now() at time zone 'America/Sao_Paulo')::date then return json_build_object('ok', false, 'erro', 'O acompanhamento fica disponível só no dia da rota.'); end if;
+  if coalesce(trim(r.motorista),'') = '' then return json_build_object('ok', false, 'erro', 'Rota sem motorista informado.'); end if;
+  if r.sr_inicio is not null and r.sr_inicio < now() - interval '3 hours' then return json_build_object('ok', false, 'erro', 'chegou'); end if;
+  return json_build_object('ok', true, 'motorista', r.motorista, 'veiculo', r.placa, 'cd_lat', r.cd_lat, 'cd_lng', r.cd_lng);
+end $function$
+","postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_sair,"CREATE OR REPLACE FUNCTION public.app_sair(p_token text)
+ RETURNS json
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota'
+AS $function$
+  delete from app_rota.sessoes where token = p_token returning json_build_object('ok', true)
+$function$
+","postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,app_trocar_pin,"CREATE OR REPLACE FUNCTION public.app_trocar_pin(p_token text, p_atual text, p_novo text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'extensions', 'public'
+AS $function$
+declare v app_rota.profissionais; n text := coalesce(p_novo,'');
+begin
+  select p.* into v from app_rota.sessoes s join app_rota.profissionais p on p.id = s.profissional_id
+   where s.token = p_token and s.expira_em > now() and p.ativo and not s.leitura;
+  if not found then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if v.pin_hash <> crypt(coalesce(p_atual,''), v.pin_hash) then return json_build_object('ok', false, 'erro', 'O PIN atual não confere.'); end if;
+  if n !~ '^\d{4,6}$' then return json_build_object('ok', false, 'erro', 'O novo PIN precisa ter de 4 a 6 números.'); end if;
+  if v.pin_hash = crypt(n, v.pin_hash) then return json_build_object('ok', false, 'erro', 'O novo PIN precisa ser diferente do atual.'); end if;
+  if n ~ '^(\d)\1+$' or '0123456789' like '%'||n||'%' or '9876543210' like '%'||n||'%' then
+    return json_build_object('ok', false, 'erro', 'Escolha um PIN menos óbvio (sem números repetidos ou em sequência).'); end if;
+  update app_rota.profissionais set pin_hash = crypt(n, gen_salt('bf')), trocar_pin = false, falhas = 0, bloqueado_ate = null where id = v.id;
+  return json_build_object('ok', true);
+end $function$
+","postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,atualizar_motoristas_rotas,"CREATE OR REPLACE FUNCTION public.atualizar_motoristas_rotas(p_dia date DEFAULT ((now() AT TIME ZONE 'America/Sao_Paulo'::text))::date)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public', 'extensions'
+AS $function$
+declare tk text; resp record; drv jsonb := '{}'::jsonb; did jsonb := '{}'::jsonb; n int := 0; r record; j jsonb;
+begin
+  if not exists (select 1 from app_rota.rotas where data = p_dia and sr_route_id is not null) then return json_build_object('ok', true, 'atualizadas', 0); end if;
+  select decrypted_secret into tk from vault.decrypted_secrets where name = 'simpliroute_token';
+  perform extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '20000');
+  select status, content into resp from extensions.http(('GET','https://api.simpliroute.com/v1/plans/'||p_dia||'/vehicles/',array[extensions.http_header('Authorization','Token '||tk)],null,null)::extensions.http_request);
+  if resp.status = 200 then
+    select coalesce(jsonb_object_agg(rt->>'id', v->'driver'->>'name'), '{}'::jsonb), coalesce(jsonb_object_agg(rt->>'id', v->'driver'->'id'), '{}'::jsonb) into drv, did
+      from jsonb_array_elements(resp.content::jsonb) v, jsonb_array_elements(v->'routes') rt where nullif(v->'driver'->>'name','') is not null;
+  end if;
+  update app_rota.rotas ro set motorista = drv->>ro.sr_route_id, sr_driver_id = (did->>ro.sr_route_id)::bigint
+   where ro.data = p_dia and ro.sr_route_id is not null and drv ? ro.sr_route_id
+     and (ro.motorista is distinct from drv->>ro.sr_route_id or ro.sr_driver_id is distinct from (did->>ro.sr_route_id)::bigint);
+  get diagnostics n = row_count;
+  -- horário previsto, início real (chegada ao médico) e CD
+  for r in select distinct sr_route_id from app_rota.rotas where data = p_dia and sr_route_id is not null and (sr_inicio is null or prev_inicio is null or cd_lat is null) loop
+    select status, content into resp from extensions.http(('GET','https://api.simpliroute.com/v1/routes/routes/'||r.sr_route_id||'/',array[extensions.http_header('Authorization','Token '||tk)],null,null)::extensions.http_request);
+    if resp.status = 200 then
+      j := resp.content::jsonb;
+      update app_rota.rotas set prev_inicio = coalesce(nullif(j->>'estimated_time_start','')::time, prev_inicio),
+        sr_inicio = coalesce(nullif(j->>'start_time','')::timestamptz, sr_inicio),
+        cd_lat = coalesce(nullif(j->>'location_start_latitude','')::float8, cd_lat), cd_lng = coalesce(nullif(j->>'location_start_longitude','')::float8, cd_lng)
+      where data = p_dia and sr_route_id = r.sr_route_id;
+    end if;
+  end loop;
+  -- última atividade do motorista no app do SimpliRoute (só enquanto ainda não chegou)
+  for r in select distinct sr_driver_id from app_rota.rotas where data = p_dia and sr_driver_id is not null and sr_inicio is null loop
+    select status, content into resp from extensions.http(('GET','https://api.simpliroute.com/v1/accounts/drivers/'||r.sr_driver_id||'/',array[extensions.http_header('Authorization','Token '||tk)],null,null)::extensions.http_request);
+    if resp.status = 200 then
+      update app_rota.rotas set mot_ativo_em = nullif(resp.content::jsonb->>'last_mobile_activity','')::timestamptz, mot_fone = nullif(regexp_replace(coalesce(resp.content::jsonb->>'phone',''),'\D','','g'),'')
+       where data = p_dia and sr_driver_id = r.sr_driver_id;
+    end if;
+  end loop;
+  return json_build_object('ok', true, 'motoristas_atualizados', n);
+end $function$
+","postgres=X/postgres, service_role=X/postgres"
+public,checar_chave_limpeza,"CREATE OR REPLACE FUNCTION public.checar_chave_limpeza(k text)
+ RETURNS boolean
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ select exists (select 1 from vault.decrypted_secrets where name = 'limpeza_anexos_chave' and decrypted_secret = k) $function$
+","postgres=X/postgres, service_role=X/postgres"
+public,eq_aviso_enviar,"CREATE OR REPLACE FUNCTION public.eq_aviso_enviar(p_token text, p_para text, p_texto text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_log(p_token); t text := trim(coalesce(p_texto,'')); nm text; nid bigint;
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if t = '' then return json_build_object('ok', false, 'erro', 'Escreva o aviso.'); end if;
+  if p_para not in ('todos','motoristas','profissionais') then return json_build_object('ok', false, 'erro', 'Escolha para quem vai o aviso.'); end if;
+  select nome into nm from app_rota.equipe where id = eid;
+  insert into app_rota.canal_avisos(para, autor, autor_id, texto) values (p_para, nm, eid, left(t, 800)) returning id into nid;
+  return json_build_object('ok', true, 'id', nid);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_base_salvar,"CREATE OR REPLACE FUNCTION public.eq_base_salvar(p_token text, p_chave text, p_endereco text, p_lat double precision, p_lng double precision)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token); quem text;
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if p_chave is null or not (p_chave = 'enf' or p_chave ~ '^prof:.{2,80}$') then return json_build_object('ok', false, 'erro', 'Chave inválida.'); end if;
+  if p_lat is null or p_lng is null or p_lat not between -24.5 and -20.5 or p_lng not between -45 and -40 then
+    return json_build_object('ok', false, 'erro', 'Coordenadas fora da região atendida.'); end if;
+  select nome into quem from app_rota.equipe where id = eid;
+  insert into app_rota.bases (chave, endereco, lat, lng, atualizado_em, atualizado_por)
+  values (p_chave, left(coalesce(p_endereco,''), 200), p_lat, p_lng, now(), quem)
+  on conflict (chave) do update set endereco = excluded.endereco, lat = excluded.lat, lng = excluded.lng, atualizado_em = now(), atualizado_por = excluded.atualizado_por;
+  return json_build_object('ok', true);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_bases,"CREATE OR REPLACE FUNCTION public.eq_bases(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return json_build_object('ok', true, 'bases', coalesce((select json_agg(json_build_object('chave', chave, 'txt', endereco, 'lat', lat, 'lng', lng)) from app_rota.bases), '[]'::json));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_cad_ativo,"CREATE OR REPLACE FUNCTION public.eq_cad_ativo(p_token text, p_tipo text, p_id bigint, p_ativo boolean)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_log(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if p_tipo = 'prof' then
+    update app_rota.profissionais set ativo = p_ativo where id = p_id;
+    if not found then return json_build_object('ok', false, 'erro', 'Cadastro não encontrado.'); end if;
+    if not p_ativo then delete from app_rota.sessoes where profissional_id = p_id; end if;
+  elsif p_tipo = 'equipe' then
+    if p_id = eid and not p_ativo then return json_build_object('ok', false, 'erro', 'Você não pode desativar o seu próprio acesso.'); end if;
+    update app_rota.equipe set ativo = p_ativo where id = p_id;
+    if not found then return json_build_object('ok', false, 'erro', 'Cadastro não encontrado.'); end if;
+    if not p_ativo then delete from app_rota.sessoes_equipe where equipe_id = p_id; end if;
+  elsif p_tipo = 'motorista' then
+    update app_rota.motoristas set ativo = p_ativo where id = p_id;
+    if not found then return json_build_object('ok', false, 'erro', 'Cadastro não encontrado.'); end if;
+  else return json_build_object('ok', false, 'erro', 'Tipo inválido.'); end if;
+  return json_build_object('ok', true);
+end $function$
+","postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_cad_pin,"CREATE OR REPLACE FUNCTION public.eq_cad_pin(p_token text, p_tipo text, p_id bigint, p_pin text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'extensions', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_log(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if coalesce(p_pin,'') !~ '^\d{4,6}$' then return json_build_object('ok', false, 'erro', 'O PIN provisório precisa ter de 4 a 6 números.'); end if;
+  if p_tipo = 'prof' then
+    update app_rota.profissionais set pin_hash = crypt(p_pin, gen_salt('bf')), trocar_pin = true, falhas = 0, bloqueado_ate = null where id = p_id;
+    if not found then return json_build_object('ok', false, 'erro', 'Cadastro não encontrado.'); end if;
+    delete from app_rota.sessoes where profissional_id = p_id;
+  elsif p_tipo = 'equipe' then
+    update app_rota.equipe set pin_hash = crypt(p_pin, gen_salt('bf')), trocar_pin = true, falhas = 0, bloqueado_ate = null where id = p_id;
+    if not found then return json_build_object('ok', false, 'erro', 'Cadastro não encontrado.'); end if;
+    delete from app_rota.sessoes_equipe where equipe_id = p_id and equipe_id <> eid;
+  else return json_build_object('ok', false, 'erro', 'Tipo inválido.'); end if;
+  return json_build_object('ok', true);
+end $function$
+","postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_cad_salvar,"CREATE OR REPLACE FUNCTION public.eq_cad_salvar(p_token text, p_tipo text, p_id bigint, p_nome text, p_celular text, p_especialidade text, p_pin text, p_perfil text DEFAULT NULL::text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'extensions', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_log(p_token); cel text := regexp_replace(coalesce(p_celular,''), '\D', '', 'g'); nm text := left(trim(coalesce(p_nome,'')),80); nid bigint;
+  pf text := case when p_perfil in ('logistica','adm_medico','adm_enfermagem') then p_perfil end;
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if p_tipo not in ('prof','equipe','motorista') then return json_build_object('ok', false, 'erro', 'Tipo inválido.'); end if;
+  if nm = '' then return json_build_object('ok', false, 'erro', 'Informe o nome.'); end if;
+  if length(cel) not between 10 and 11 then return json_build_object('ok', false, 'erro', 'Celular inválido: use DDD + número.'); end if;
+  if p_tipo = 'motorista' then
+    if exists (select 1 from app_rota.motoristas where celular = cel and id is distinct from p_id) then return json_build_object('ok', false, 'erro', 'Esse celular já está cadastrado em outro motorista.'); end if;
+    if p_id is null then insert into app_rota.motoristas (nome, celular) values (nm, cel) returning id into nid;
+    else update app_rota.motoristas set nome = nm, celular = cel where id = p_id returning id into nid; end if;
+    if nid is null then return json_build_object('ok', false, 'erro', 'Cadastro não encontrado.'); end if;
+    return json_build_object('ok', true, 'id', nid);
+  end if;
+  if p_id is null and coalesce(p_pin,'') !~ '^\d{4,6}$' then return json_build_object('ok', false, 'erro', 'O PIN provisório precisa ter de 4 a 6 números.'); end if;
+  if p_tipo = 'prof' then
+    if exists (select 1 from app_rota.profissionais where celular = cel and id is distinct from p_id) then return json_build_object('ok', false, 'erro', 'Esse celular já está cadastrado em outro profissional.'); end if;
+    if p_id is null then
+      insert into app_rota.profissionais (nome, celular, especialidade, pin_hash, trocar_pin) values (nm, cel, coalesce(nullif(trim(p_especialidade),''),'Equipe Médica'), crypt(p_pin, gen_salt('bf')), true) returning id into nid;
+    else
+      update app_rota.profissionais set nome = nm, celular = cel, especialidade = coalesce(nullif(trim(p_especialidade),''), especialidade) where id = p_id returning id into nid;
+    end if;
+  else
+    if exists (select 1 from app_rota.equipe where celular = cel and id is distinct from p_id) then return json_build_object('ok', false, 'erro', 'Esse celular já está cadastrado em outra pessoa da equipe.'); end if;
+    if p_id = eid and pf is not null and pf <> 'logistica' then return json_build_object('ok', false, 'erro', 'Você não pode tirar o seu próprio acesso de logística.'); end if;
+    if p_id is null then
+      insert into app_rota.equipe (nome, celular, pin_hash, trocar_pin, perfil) values (nm, cel, crypt(p_pin, gen_salt('bf')), true, coalesce(pf,'logistica')) returning id into nid;
+    else
+      update app_rota.equipe set nome = nm, celular = cel, perfil = coalesce(pf, perfil) where id = p_id returning id into nid;
+      if pf is not null then delete from app_rota.sessoes_equipe where equipe_id = p_id and p_id <> eid; end if;
+    end if;
+  end if;
+  if nid is null then return json_build_object('ok', false, 'erro', 'Cadastro não encontrado.'); end if;
+  return json_build_object('ok', true, 'id', nid);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_cadastros,"CREATE OR REPLACE FUNCTION public.eq_cadastros(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_log(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return json_build_object('ok', true, 'eu', eid,
+    'profissionais', (select coalesce(json_agg(json_build_object('id',id,'nome',nome,'celular',celular,'especialidade',especialidade,'ativo',ativo,'trocar_pin',trocar_pin,'bloqueado',coalesce(bloqueado_ate>now(),false)) order by ativo desc, nome),'[]') from app_rota.profissionais),
+    'equipe', (select coalesce(json_agg(json_build_object('id',id,'nome',nome,'celular',celular,'perfil',perfil,'ativo',ativo,'trocar_pin',trocar_pin,'bloqueado',coalesce(bloqueado_ate>now(),false)) order by ativo desc, nome),'[]') from app_rota.equipe),
+    'motoristas', (select coalesce(json_agg(json_build_object('id',id,'nome',nome,'celular',celular,'ativo',ativo) order by ativo desc, nome),'[]') from app_rota.motoristas));
+end $function$
+","postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_canal,"CREATE OR REPLACE FUNCTION public.eq_canal(p_token text, p_tipo text, p_uid bigint)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if p_tipo not in ('motorista','profissional') or not app_rota._canal_pode(p_token, p_tipo, p_uid) then return json_build_object('ok', false, 'erro', 'Conversa inválida.'); end if;
+  insert into app_rota.canal_lido(tipo, uid, lido_log) values (p_tipo, p_uid, now()) on conflict (tipo, uid) do update set lido_log = now();
+  return json_build_object('ok', true, 'msgs', app_rota._canal_json(p_tipo, p_uid),
+    'lido_usuario', (select lido_usuario from app_rota.canal_lido where tipo = p_tipo and uid = p_uid));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_canal_enviar,"CREATE OR REPLACE FUNCTION public.eq_canal_enviar(p_token text, p_tipo text, p_uid bigint, p_texto text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token); t text := trim(coalesce(p_texto,'')); nm text; nid bigint;
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if t = '' then return json_build_object('ok', false, 'erro', 'Escreva a mensagem.'); end if;
+  if p_tipo not in ('motorista','profissional') or not app_rota._canal_pode(p_token, p_tipo, p_uid) then return json_build_object('ok', false, 'erro', 'Conversa inválida.'); end if;
+  if p_tipo = 'motorista' and not exists (select 1 from app_rota.mot_app where id = p_uid) then return json_build_object('ok', false, 'erro', 'Motorista não encontrado.'); end if;
+  if p_tipo = 'profissional' and not exists (select 1 from app_rota.profissionais where id = p_uid) then return json_build_object('ok', false, 'erro', 'Profissional não encontrado.'); end if;
+  select nome into nm from app_rota.equipe where id = eid;
+  insert into app_rota.canal_msgs(tipo, uid, de, autor, autor_id, texto) values (p_tipo, p_uid, 'logistica', nm, eid, left(t, 800)) returning id into nid;
+  insert into app_rota.canal_lido(tipo, uid, lido_log) values (p_tipo, p_uid, now()) on conflict (tipo, uid) do update set lido_log = now();
+  return json_build_object('ok', true, 'id', nid, 'msgs', app_rota._canal_json(p_tipo, p_uid));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_canal_lista,"CREATE OR REPLACE FUNCTION public.eq_canal_lista(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token); ar text := app_rota._area_perfil(app_rota._sessao_perfil(p_token));
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return json_build_object('ok', true,
+    'conversas', (select coalesce(json_agg(c order by c.ult desc), '[]'::json) from (
+      select m.tipo, m.uid,
+        case m.tipo when 'motorista' then (select nome from app_rota.mot_app where id = m.uid) else (select nome from app_rota.profissionais where id = m.uid) end nome,
+        case m.tipo when 'motorista' then (select coalesce(nullif(tipo,''),'solar') from app_rota.mot_app where id = m.uid) else (select especialidade from app_rota.profissionais where id = m.uid) end sub,
+        max(m.em) ult,
+        (array_agg(m.texto order by m.em desc))[1] ultimo, (array_agg(m.de order by m.em desc))[1] ultimo_de,
+        count(*) filter (where m.de = 'usuario' and m.em > coalesce(l.lido_log, '-infinity')) nao_lidas
+      from app_rota.canal_msgs m left join app_rota.canal_lido l on l.tipo = m.tipo and l.uid = m.uid
+      where m.em > now() - interval '60 days'
+        and (ar is null or (m.tipo = 'profissional' and exists (select 1 from app_rota.profissionais p where p.id = m.uid and app_rota._area_esp(p.especialidade) = ar)))
+      group by m.tipo, m.uid, l.lido_log) c),
+    'avisos', case when ar is null then (select coalesce(json_agg(a order by a.em desc), '[]'::json) from (select id, em, para, autor, texto from app_rota.canal_avisos order by em desc limit 20) a) else '[]'::json end,
+    'pessoas', (select coalesce(json_agg(p order by p.nome), '[]'::json) from (
+      select 'motorista' tipo, id uid, nome, coalesce(nullif(tipo,''),'solar') sub from app_rota.mot_app where ativo and ar is null
+      union all select 'profissional', id, nome, especialidade from app_rota.profissionais where ativo and (ar is null or app_rota._area_esp(especialidade) = ar)) p));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_chat_enviar,"CREATE OR REPLACE FUNCTION public.eq_chat_enviar(p_token text, p_rota bigint, p_texto text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_log(p_token); t text := trim(coalesce(p_texto,'')); nm text; nid bigint;
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if t = '' then return json_build_object('ok', false, 'erro', 'Escreva a mensagem.'); end if;
+  if not exists (select 1 from app_rota.rotas where id = p_rota and app_rota._chat_aberta(data)) then return json_build_object('ok', false, 'erro', 'A conversa fica aberta na véspera e no dia da rota.'); end if;
+  select nome into nm from app_rota.equipe where id = eid;
+  insert into app_rota.chat_msgs (rota_id, de, autor, autor_id, texto) values (p_rota, 'central', 'Central · ' || split_part(nm,' ',1), eid, left(t,500)) returning id into nid;
+  return json_build_object('ok', true, 'id', nid);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_chats,"CREATE OR REPLACE FUNCTION public.eq_chats(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return json_build_object('ok', true, 'conversas', (select coalesce(json_agg(x order by x.ult desc), '[]'::json) from (
+    select r.id, r.profissional, r.placa, r.motorista, r.data, r.data > app_rota._hoje() amanha, max(c.em) ult, count(*) n, app_rota._chat_json(r.id) msgs
+    from app_rota.rotas r join app_rota.chat_msgs c on c.rota_id = r.id where app_rota._chat_aberta(r.data) group by r.id) x));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_check,"CREATE OR REPLACE FUNCTION public.eq_check(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return (select json_build_object('ok', true, 'nome', nome, 'perfil', perfil) from app_rota.equipe where id = eid);
+end $function$
+","postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_duracoes,"CREATE OR REPLACE FUNCTION public.eq_duracoes(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return json_build_object('ok', true,
+    'itens', coalesce((select json_agg(json_build_object('titulo', titulo, 'med', med, 'n', n)) from app_rota.duracoes), '[]'::json),
+    'atualizado_em', (select max(atualizado_em) from app_rota.duracoes));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_duracoes_gravar,"CREATE OR REPLACE FUNCTION public.eq_duracoes_gravar(p_token text, p_itens jsonb)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token); n integer := 0;
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if jsonb_typeof(p_itens) <> 'array' then return json_build_object('ok', false, 'erro', 'Formato inválido.'); end if;
+  insert into app_rota.duracoes (titulo, med, n, atualizado_em)
+  select left(x->>'titulo', 200), (x->>'med')::numeric, (x->>'n')::int, now()
+  from jsonb_array_elements(p_itens) x
+  where (x->>'med')::numeric between 3 and 180 and (x->>'n')::int >= 2 and coalesce(x->>'titulo','') <> ''
+  on conflict (titulo) do update set med = excluded.med, n = excluded.n, atualizado_em = now();
+  get diagnostics n = row_count;
+  return json_build_object('ok', true, 'gravados', n);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_evolucoes,"CREATE OR REPLACE FUNCTION public.eq_evolucoes(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public', 'extensions'
+AS $function$
+declare m app_rota.evo_meta; lst json;
+begin
+  if app_rota._sessao_eq(p_token) is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  select * into m from app_rota.evo_meta where id=1;
+  with s as (select v.*, app_rota._evo_status(v, m.base_iw) st from app_rota.evo_visitas v where v.data >= current_date - 60)
+  select coalesce(json_agg(x order by x.atrasadas desc, x.mais_antiga desc nulls last, x.profissional), '[]'::json) into lst from (
+    select coalesce(nullif(profissional,''),'(sem profissional)') profissional,
+           count(*) filter (where st in ('no_prazo','fora_prazo','atrasada','pendente')) visitas,
+           count(*) filter (where st='no_prazo') no_prazo,
+           count(*) filter (where st='fora_prazo') fora_prazo,
+           count(*) filter (where st='atrasada') atrasadas,
+           count(*) filter (where st='atrasada' and now()-checkout > interval '5 days') atrasadas_5d,
+           max(floor(extract(epoch from now()-checkout)/86400)::int) filter (where st='atrasada') mais_antiga,
+           coalesce(json_agg(json_build_object('paciente',paciente,'data',data,'dias',floor(extract(epoch from now()-checkout)/86400)::int) order by checkout) filter (where st='atrasada'),'[]'::json) lista
+      from s group by 1) x where x.visitas > 0;
+  return json_build_object('ok', true, 'medicos', lst, 'base_iw', m.base_iw, 'sincronizado_em', m.sincronizado_em, 'erro', m.erro);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_janela_hist,"CREATE OR REPLACE FUNCTION public.eq_janela_hist(p_token text, p_id bigint)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token); ar text := app_rota._area_perfil(app_rota._sessao_perfil(p_token));
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if ar is not null and not exists (select 1 from app_rota.janelas_pacientes where id = p_id and equipe = ar) then return json_build_object('ok', true, 'itens', '[]'::json); end if;
+  return json_build_object('ok', true, 'itens', (select coalesce(json_agg(json_build_object('em', em, 'por', por, 'acao', acao, 'antes', antes, 'depois', depois) order by em desc, id desc), '[]'::json)
+    from app_rota.janelas_pacientes_hist where janela_id = p_id));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_janela_salvar,"CREATE OR REPLACE FUNCTION public.eq_janela_salvar(p_token text, p jsonb)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token); ar text := app_rota._area_perfil(app_rota._sessao_perfil(p_token));
+        quem text; r app_rota.janelas_pacientes; novo app_rota.janelas_pacientes; d time; a time; idc text; eq text;
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  select nome into quem from app_rota.equipe where id = eid;
+  begin
+    d := nullif(p->>'de','')::time; a := nullif(p->>'ate','')::time;
+  exception when others then return json_build_object('ok', false, 'erro', 'Horário inválido. Use o formato 08:00.');
+  end;
+  eq := coalesce(ar, nullif(p->>'equipe',''), 'medica');
+  if eq not in ('medica','enfermagem') then return json_build_object('ok', false, 'erro', 'Equipe inválida.'); end if;
+  idc := nullif(regexp_replace(coalesce(p->>'id_consulta',''), '\D', '', 'g'), '');
+  if idc is not null and exists (select 1 from app_rota.janelas_pacientes where id_consulta = idc and id is distinct from nullif(p->>'id','')::bigint) then
+    return json_build_object('ok', false, 'erro', 'Esse ID de consulta já está em outro cadastro.');
+  end if;
+  begin
+    if nullif(p->>'id','') is null then
+      insert into app_rota.janelas_pacientes(equipe, paciente, id_consulta, janela_de, janela_ate, observacao, origem, criado_por, atualizado_por)
+      values (eq, coalesce(p->>'paciente',''), idc, d, a, p->>'observacao', 'central', quem, quem) returning * into novo;
+    else
+      select * into r from app_rota.janelas_pacientes where id = (p->>'id')::bigint for update;
+      if r.id is null or (ar is not null and r.equipe <> ar) then return json_build_object('ok', false, 'erro', 'Cadastro não encontrado. Atualize a tela.'); end if;
+      update app_rota.janelas_pacientes set paciente = coalesce(p->>'paciente', paciente), id_consulta = idc, janela_de = d, janela_ate = a,
+             observacao = p->>'observacao', ativo = coalesce((p->>'ativo')::boolean, ativo), atualizado_por = quem
+       where id = r.id returning * into novo;
+    end if;
+  exception when raise_exception then return json_build_object('ok', false, 'erro', sqlerrm);
+  end;
+  return json_build_object('ok', true, 'id', novo.id);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_janelas,"CREATE OR REPLACE FUNCTION public.eq_janelas(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token); ar text := app_rota._area_perfil(app_rota._sessao_perfil(p_token));
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return json_build_object('ok', true, 'itens', (select coalesce(json_agg(json_build_object(
+      'id', j.id, 'equipe', j.equipe, 'paciente', j.paciente, 'id_consulta', j.id_consulta, 'de', to_char(j.janela_de,'HH24:MI'), 'ate', to_char(j.janela_ate,'HH24:MI'),
+      'ativo', j.ativo, 'observacao', j.observacao, 'origem', j.origem, 'criado_em', j.criado_em, 'atualizado_em', j.atualizado_em, 'atualizado_por', j.atualizado_por)
+      order by j.paciente_norm, j.janela_de nulls last, j.id), '[]'::json) from app_rota.janelas_pacientes j where ar is null or j.equipe = ar));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_lists_importar,"CREATE OR REPLACE FUNCTION public.eq_lists_importar(p_token text, p_arquivo text, p_linhas jsonb)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_log(p_token); quem text; e jsonb; nm text; n text; idc text; d time; a time;
+        r app_rota.janelas_pacientes; novos int := 0; alt int := 0; iguais int := 0; pulados int := 0; tot int := 0; np int; q int;
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if jsonb_typeof(p_linhas) <> 'array' or jsonb_array_length(p_linhas) = 0 then return json_build_object('ok', false, 'erro', 'O arquivo não tem linhas.'); end if;
+  if jsonb_array_length(p_linhas) > 20000 then return json_build_object('ok', false, 'erro', 'Arquivo grande demais.'); end if;
+  select nome into quem from app_rota.equipe where id = eid;
+  for e in select * from jsonb_array_elements(p_linhas) loop
+    nm := e->>'p'; n := app_rota._pac_norm(nm);
+    if n is null then continue; end if;
+    tot := tot + 1;
+    idc := nullif(regexp_replace(coalesce(e->>'id',''), '\D', '', 'g'), '');
+    d := case when coalesce(e->>'de','') ~ '^\d{1,2}:\d{2}' then (e->>'de')::time end;
+    a := case when coalesce(e->>'ate','') ~ '^\d{1,2}:\d{2}' then (e->>'ate')::time end;
+    r := null;
+    if idc is not null then
+      select * into r from app_rota.janelas_pacientes where id_consulta = idc;
+    else
+      select count(*) into q from app_rota.janelas_pacientes where paciente_norm = n and id_consulta is null and ativo;
+      if exists (select 1 from app_rota.janelas_pacientes where paciente_norm = n and id_consulta is null and ativo and janela_de is not distinct from d and janela_ate is not distinct from a) then
+        iguais := iguais + 1; continue;
+      elsif q = 1 then
+        select * into r from app_rota.janelas_pacientes where paciente_norm = n and id_consulta is null and ativo;
+      end if;
+    end if;
+    if r.id is null then
+      insert into app_rota.janelas_pacientes(paciente, id_consulta, janela_de, janela_ate, origem, criado_por, atualizado_por)
+      values (nm, idc, d, a, 'lists', quem || ' · Importar Lists', quem || ' · Importar Lists');
+      novos := novos + 1;
+    elsif r.janela_de is not distinct from d and r.janela_ate is not distinct from a then
+      iguais := iguais + 1;
+    elsif exists (select 1 from app_rota.lists_alteracoes where paciente_norm = r.paciente_norm and exportado_em is null) then
+      pulados := pulados + 1;
+    else
+      update app_rota.janelas_pacientes set janela_de = d, janela_ate = a, atualizado_por = quem || ' · Importar Lists' where id = r.id;
+      alt := alt + 1;
+    end if;
+  end loop;
+  select count(distinct paciente_norm) into np from app_rota.janelas_pacientes where ativo;
+  insert into app_rota.lists_importacoes (equipe_id, arquivo, linhas, pacientes) values (eid, left(coalesce(p_arquivo,''),200), tot, np);
+  return json_build_object('ok', true, 'linhas', tot, 'pacientes', np, 'novos', novos, 'alterados', alt, 'iguais', iguais, 'pulados', pulados);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_lists_info,"CREATE OR REPLACE FUNCTION public.eq_lists_info(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return json_build_object('ok', true, 'em', (select max(em) from app_rota.lists_importacoes),
+    'pacientes', (select count(distinct paciente_norm) from app_rota.janelas_pacientes where ativo),
+    'pendentes', (select count(*) from app_rota.lists_alteracoes where exportado_em is null));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_lists_marcar_exportado,"CREATE OR REPLACE FUNCTION public.eq_lists_marcar_exportado(p_token text, p_ids bigint[])
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token); nm text; k int;
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  select nome into nm from app_rota.equipe where id = eid;
+  update app_rota.lists_alteracoes set exportado_em = now(), exportado_por = nm where id = any(p_ids) and exportado_em is null;
+  get diagnostics k = row_count;
+  return json_build_object('ok', true, 'marcados', k);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_lists_pendentes,"CREATE OR REPLACE FUNCTION public.eq_lists_pendentes(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return json_build_object('ok', true, 'itens', (select coalesce(json_agg(json_build_object('id', id, 'em', em, 'equipe', equipe, 'paciente', paciente, 'id_consulta', id_consulta, 'de', de, 'ate', ate, 'antes', antes) order by paciente), '[]'::json)
+    from app_rota.lists_alteracoes where exportado_em is null));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_loc_pacientes,"CREATE OR REPLACE FUNCTION public.eq_loc_pacientes(p_token text, p_itens jsonb)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_log(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return json_build_object('ok', true, 'locais', (select coalesce(json_object_agg(i->>'id', json_build_object(
+      'lat', l.lat, 'lng', l.lng, 'nota', l.nota, 'em', l.atualizado_em, 'por', l.atualizado_por,
+      'dist_m', app_rota._dist_m((i->>'lat')::double precision, (i->>'lng')::double precision, l.lat, l.lng))), '{}'::json)
+     from jsonb_array_elements(coalesce(p_itens,'[]'::jsonb)) i join app_rota.pacientes_local l on l.paciente_norm = app_rota._pac_norm(i->>'titulo')),
+    'pendentes', (select coalesce(json_object_agg(i->>'id', json_build_object('id', e.id, 'em', e.criado_em, 'motorista', e.motorista, 'dist_m', e.dist_m)), '{}'::json)
+     from jsonb_array_elements(coalesce(p_itens,'[]'::jsonb)) i join lateral (select * from app_rota.loc_envios e where e.status = 'pendente' and e.paciente_norm = app_rota._pac_norm(i->>'titulo') order by e.id desc limit 1) e on true));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_loc_recusar,"CREATE OR REPLACE FUNCTION public.eq_loc_recusar(p_token text, p_id bigint, p_obs text DEFAULT NULL::text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_log(p_token); nm text;
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  select nome into nm from app_rota.equipe where id = eid;
+  update app_rota.loc_envios set status = 'recusada', tratado_em = now(), tratado_por = nm, obs = nullif(btrim(coalesce(p_obs,'')),'') where id = p_id and status = 'pendente';
+  if not found then return json_build_object('ok', false, 'erro', 'Este envio já foi tratado.'); end if;
+  return json_build_object('ok', true);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_locs,"CREATE OR REPLACE FUNCTION public.eq_locs(p_token text, p_status text DEFAULT 'pendente'::text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_log(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return json_build_object('ok', true,
+    'pendentes', (select count(*) from app_rota.loc_envios where status = 'pendente'),
+    'itens', (select coalesce(json_agg(row_to_json(e) order by e.criado_em desc), '[]'::json) from (
+      select e.*, (select count(*) from app_rota.loc_envios o where o.paciente_norm = e.paciente_norm and o.id <> e.id) outros
+      from app_rota.loc_envios e where e.status = coalesce(p_status,'pendente') order by e.criado_em desc limit 200) e));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_login,"CREATE OR REPLACE FUNCTION public.eq_login(p_celular text, p_pin text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'extensions', 'public'
+AS $function$
+declare v app_rota.equipe; t text; cel text := regexp_replace(coalesce(p_celular,''), '\D', '', 'g');
+begin
+  select * into v from app_rota.equipe where celular = cel and ativo;
+  if not found then return json_build_object('ok', false, 'erro', 'Celular ou PIN incorretos.'); end if;
+  if v.bloqueado_ate is not null and v.bloqueado_ate > now() then
+    return json_build_object('ok', false, 'erro', 'Muitas tentativas. Tente de novo em 15 minutos.'); end if;
+  if v.pin_hash <> crypt(coalesce(p_pin,''), v.pin_hash) then
+    update app_rota.equipe set falhas = falhas + 1,
+      bloqueado_ate = case when falhas + 1 >= 5 then now() + interval '15 minutes' else null end where id = v.id;
+    return json_build_object('ok', false, 'erro', 'Celular ou PIN incorretos.');
+  end if;
+  update app_rota.equipe set falhas = 0, bloqueado_ate = null where id = v.id;
+  t := encode(gen_random_bytes(24), 'hex');
+  insert into app_rota.sessoes_equipe (token, equipe_id) values (t, v.id);
+  delete from app_rota.sessoes_equipe where expira_em < now();
+  return json_build_object('ok', true, 'token', t, 'nome', v.nome, 'trocar_pin', v.trocar_pin, 'perfil', v.perfil);
+end $function$
+","postgres=X/postgres, anon=X/postgres, service_role=X/postgres"
+public,eq_manut_lista,"CREATE OR REPLACE FUNCTION public.eq_manut_lista(p_token text, p_dias integer DEFAULT 60)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_log(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return json_build_object('ok', true, 'itens', coalesce((select json_agg(x order by x.placa, x.em desc) from (
+    select t.id turno, t.placa, coalesce(t.inspecao_em, t.entrou_em) em, m.nome motorista,
+      d->>'id' defeito, d->>'nome' nome, d->>'secao' secao, coalesce((d->>'critico')::boolean,false) critico, d->>'obs' obs, d->>'foto' foto,
+      t.liberado_em, t.liberado_por, t.liberacao_obs,
+      coalesce(mi.status,'aberto') status, mi.programado_para, mi.obs mobs, mi.por mpor, mi.em mem
+    from app_rota.mot_turnos t join app_rota.mot_app m on m.id = t.motorista_id
+    cross join lateral jsonb_array_elements(coalesce(t.defeitos,'[]'::jsonb)) d
+    left join app_rota.manut_itens mi on mi.turno_id = t.id and mi.defeito = d->>'id'
+    where coalesce(t.inspecao_em, t.entrou_em) >= now() - make_interval(days => greatest(1, least(coalesce(p_dias,60), 365)))) x), '[]'::json));
+end $function$
+","postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_manut_prio,"CREATE OR REPLACE FUNCTION public.eq_manut_prio(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token);
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  return json_build_object('ok', true, 'itens', coalesce((select json_agg(json_build_object('placa', placa, 'defeito', defeito, 'prio', prio)) from app_rota.manut_prio), '[]'::json));
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_manut_prio_salvar,"CREATE OR REPLACE FUNCTION public.eq_manut_prio_salvar(p_token text, p_placa text, p_defeito text, p_prio text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_eq(p_token); quem text;
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if coalesce(p_placa,'') = '' or coalesce(p_defeito,'') = '' then return json_build_object('ok', false, 'erro', 'Item inválido.'); end if;
+  if coalesce(p_prio,'') = '' then
+    delete from app_rota.manut_prio where placa = p_placa and defeito = p_defeito;
+    return json_build_object('ok', true);
+  end if;
+  if p_prio not in ('alta','urgente') then return json_build_object('ok', false, 'erro', 'Prioridade inválida.'); end if;
+  select nome into quem from app_rota.equipe where id = eid;
+  insert into app_rota.manut_prio (placa, defeito, prio, atualizado_em, atualizado_por)
+  values (left(p_placa,20), left(p_defeito,80), p_prio, now(), quem)
+  on conflict (placa, defeito) do update set prio = excluded.prio, atualizado_em = now(), atualizado_por = excluded.atualizado_por;
+  return json_build_object('ok', true);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_manut_salvar,"CREATE OR REPLACE FUNCTION public.eq_manut_salvar(p_token text, p_itens jsonb, p_status text, p_data date DEFAULT NULL::date, p_obs text DEFAULT NULL::text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_log(p_token); nm text; n int;
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  if p_status not in ('aberto','programado','resolvido') then return json_build_object('ok', false, 'erro', 'Situação inválida.'); end if;
+  if p_status = 'programado' and p_data is null then return json_build_object('ok', false, 'erro', 'Escolha a data da manutenção.'); end if;
+  select nome into nm from app_rota.equipe where id = eid;
+  insert into app_rota.manut_itens (turno_id, defeito, status, programado_para, obs, por, em)
+  select (i->>'turno')::bigint, i->>'defeito', p_status, case when p_status='aberto' then null else p_data end, nullif(btrim(coalesce(p_obs,'')),''), nm, now()
+  from jsonb_array_elements(coalesce(p_itens,'[]'::jsonb)) i
+  where exists (select 1 from app_rota.mot_turnos t where t.id = (i->>'turno')::bigint)
+  on conflict (turno_id, defeito) do update set status = excluded.status, programado_para = excluded.programado_para,
+    obs = coalesce(excluded.obs, case when excluded.status = 'aberto' then null else app_rota.manut_itens.obs end), por = excluded.por, em = excluded.em;
+  get diagnostics n = row_count;
+  return json_build_object('ok', true, 'n', n);
+end $function$
+","postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
+public,eq_mot_gps,"CREATE OR REPLACE FUNCTION public.eq_mot_gps(p_token text, p_id bigint)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app_rota', 'public'
+AS $function$
+declare eid bigint := app_rota._sessao_log(p_token); cod text; vis timestamptz; nm text;
+begin
+  if eid is null then return json_build_object('ok', false, 'erro', 'sessao'); end if;
+  select gps_codigo, gps_visto_em, nome into cod, vis, nm from app_rota.mot_app where id = p_id;
+  if nm is null then return json_build_object('ok', false, 'erro', 'Motorista não encontrado.'); end if;
+  if cod is null then
+    cod := 'mr' || lpad((floor(random()*1e8))::bigint::text, 8, '0');
+    update app_rota.mot_app set gps_codigo = cod where id = p_id;
+  end if;
+  return json_build_object('ok', true, 'codigo', cod, 'contato_em', vis, 'nome', nm);
+end $function$
+","=X/postgres, postgres=X/postgres, anon=X/postgres, authenticated=X/postgres, service_role=X/postgres"
