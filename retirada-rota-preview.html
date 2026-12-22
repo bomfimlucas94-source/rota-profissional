@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roteirizador inteligente · Retirada de paciente · Preview</title>
+<link rel="stylesheet" href="retirada-rota.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f7f0e3;color:#2b1a22;font:400 15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .topo{background:#5f0040;color:#fff;padding:14px 18px 16px;display:flex;gap:14px;align-items:center}
+  .menu-btn{width:48px;height:48px;flex:none;border:0;border-radius:12px;background:#fbb040;color:#5f0040;font-size:22px;font-weight:800;cursor:pointer}
+  .topo .marca{font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:#f3d9e8;font-weight:800}
+  .topo h1{margin:0;font:700 27px/1.15 Georgia,"Times New Roman",serif}
+  .topo p{margin:3px 0 0;color:#f3d9e8;font-size:13.5px}
+  main{max-width:1180px;margin:0 auto;padding:14px 12px 44px}
+  .controles{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;background:#fff3d6;border:1px solid #e8c97a;border-radius:14px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+  .controles b{color:#5f0040}
+  .controles label{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600;flex-wrap:wrap;max-width:100%}
+  .controles select{padding:9px;border-radius:10px;border:1.5px solid #d7d2cb;font:400 14.5px system-ui,sans-serif;background:#fff;max-width:100%;min-width:0;flex:1}
+  .btn{border-radius:999px;padding:10px 16px;font:700 14px system-ui,sans-serif;cursor:pointer;min-height:46px;border:1.5px solid #8f1d2b;background:#fff;color:#8f1d2b}
+  .btn-cheio{background:#8f1d2b;color:#fff}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+
+  /* Tela de rota: lista à esquerda, mapa à direita, como a tela de hoje */
+  .rota-tela{background:#fffdf8;border:1px solid #e5d3ba;border-radius:20px;overflow:hidden;box-shadow:0 10px 28px rgba(95,0,64,.10)}
+  .rota-cabeca{padding:14px 16px 10px;border-bottom:1px solid #efe3d2;display:flex;gap:10px;align-items:flex-start}
+  .rota-cabeca .quem{flex:1;min-width:0}
+  .rota-cabeca h2{margin:0;font-size:19px;color:#2b1a22}
+  .rota-cabeca p{margin:2px 0 0;color:#6d5a63;font-size:13.5px}
+  .fechar{border:0;background:transparent;font-size:20px;color:#6d5a63;width:44px;height:44px;cursor:pointer;flex:none}
+  .rota-corpo{display:grid;grid-template-columns:minmax(340px,460px) 1fr;align-items:stretch}
+  .lista{padding:12px;max-height:640px;overflow:auto}
+  .cartao{position:relative;background:#fff;border:1px solid #efe3d2;border-radius:16px;padding:12px 12px 12px 52px;margin-bottom:10px}
+  .pos{position:absolute;left:12px;top:14px;width:30px;height:30px;border-radius:50%;background:#2456c8;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px}
+  .cartao h3{margin:0 76px 1px 0;font-size:16px;line-height:1.25}
+  .cartao .onde{color:#4c3a43;font-size:13.5px}
+  .cartao .onde b{color:#2b1a22}
+  .setas{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:5px}
+  .setas button{width:44px;height:32px;border:1.5px solid #d7d2cb;background:#fff;border-radius:9px;cursor:pointer;font-size:13px;color:#2b1a22}
+  .setas button:disabled{opacity:.35;cursor:not-allowed}
+  .selos{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0 10px}
+  .selo{display:inline-flex;align-items:center;gap:5px;background:#f1e7da;color:#4c3a43;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;letter-spacing:.02em;text-transform:uppercase}
+  .selo.janela{background:#e3ecfd;color:#1d4396;text-transform:none;letter-spacing:0;font-size:12.5px}
+  .excluir{width:100%;min-height:50px;border:1.5px solid #8f1d2b;background:#fff5f5;color:#8f1d2b;border-radius:13px;font:800 15px system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+  .excluir:active{background:#8f1d2b;color:#fff}
+  .excluir svg{width:18px;height:18px;flex:none}
+  .vazio{color:#6d5a63;padding:14px}
+  .mapa{position:relative;min-height:560px;background:#e8f0e2;overflow:hidden}
+  .mapa svg.ruas{position:absolute;inset:0;width:100%;height:100%}
+  .zoom{position:absolute;left:14px;top:14px;display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.18);overflow:hidden;z-index:3}
+  .zoom button{width:44px;height:44px;border:0;background:#fff;font-size:20px;cursor:pointer}
+  .zoom button+button{border-top:1px solid #e5e0d8}
+  .ocultar{position:absolute;right:14px;top:14px;z-index:3;background:#fff;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.18);padding:10px 14px;font-weight:700;font-size:13.5px;display:flex;gap:8px;align-items:center;min-height:44px}
+  .ocultar input{width:20px;height:20px;accent-color:#5f0040}
+  .pino{position:absolute;z-index:2;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#2456c8;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.3);border:2px solid #fff;font-size:14px}
+  .mapa-nota{position:absolute;right:10px;bottom:8px;z-index:3;background:rgba(255,255,255,.85);border-radius:6px;padding:2px 8px;font-size:11.5px;color:#4c3a43}
+  .rota-rodape{border-top:1px solid #efe3d2;padding:12px 16px 14px;background:#fffdf8}
+  .metricas{display:flex;gap:8px 22px;flex-wrap:wrap;font-size:14.5px;margin-bottom:10px}
+  .metricas b{color:#2b1a22}
+  .rodape-btns{display:flex;gap:10px;flex-wrap:wrap}
+  .rodape-btns .btn{min-height:50px;padding:11px 20px}
+  .btn-plano{border-color:#d7d2cb;color:#8a7f86;background:#f4efe8}
+  .btn-previa{border-color:#2b1a22;color:#2b1a22}
+  .btn-ok{border-color:#d7d2cb;color:#8a7f86;background:#f4efe8}
+  .btn-ok.pronto{background:#5f0040;border-color:#5f0040;color:#fff}
+  .previa-aviso{display:none;margin-top:10px;background:#e6f4ea;border:1px solid #9fd3ae;color:#14532d;border-radius:12px;padding:10px 13px;font-size:14px}
+  .previa-aviso.on{display:block}
+
+  .painel{background:#fffdf8;border:1px solid #ead9c2;border-radius:18px;padding:18px;margin-top:16px;box-shadow:0 6px 20px rgba(95,0,64,.06)}
+  .painel h2{margin:0 0 4px;color:#5f0040;font-size:19px}
+  .painel .sub{margin:0 0 14px;color:#6d5a63}
+  .solicitacao{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid #efe3d2;border-radius:13px;background:#fff;flex-wrap:wrap}
+  .solicitacao .quem{flex:1;min-width:200px}
+  .solicitacao .quem b{display:block}
+  .solicitacao .quem span{color:#6d5a63;font-size:13.5px}
+  .selo-aprovado{display:inline-block;background:#f1e7da;color:#5f0040;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
+  .historico{margin:0;padding:0;list-style:none}
+  .historico li{padding:9px 0;border-bottom:1px solid #efe3d2}
+  .historico li:last-child{border-bottom:0}
+
+  /* Celular: lista primeiro, alvos grandes, mapa depois */
+  @media(max-width:820px){
+    main{padding:10px 8px 40px}
+    .rota-corpo{grid-template-columns:1fr}
+    .lista{max-height:none;overflow:visible;padding:10px}
+    .mapa{min-height:340px;order:2}
+    .cartao{padding-left:48px}
+    .cartao h3{font-size:16.5px}
+    .excluir{min-height:54px;font-size:16px}
+    .setas button{width:46px;height:36px}
+    .rodape-btns .btn{flex:1}
+    .ocultar{font-size:12.5px;padding:8px 11px}
+  }
+</style>
+</head>
+<body>
+<header class="topo">
+  <button class="menu-btn" type="button" aria-label="Menu">≡</button>
+  <div>
+    <div class="marca">Rotas</div>
+    <h1>Roteirizador inteligente</h1>
+    <p>Preview da retirada de paciente direto na rota · dados fictícios · nada aqui exclui visita de verdade<br>
+    O mesmo botão já está nos cartões do Roteador de hoje na <a href="central.html" style="color:#fbb040;font-weight:700">Central deste preview</a>,
+    com trava ligada: lá dá para abrir o modal numa rota real, mas confirmar não exclui nada.</p>
+  </div>
+</header>
+<main>
+  <div class="controles" aria-label="Controles do preview">
+    <b>Preview:</b>
+    <label><input type="checkbox" id="simulacao" checked> Simulação ligada</label>
+    <label>Cenário
+      <select id="cenario">
+        <option value="sucesso">Sucesso completo</option>
+        <option value="falha-antes">Falha antes de excluir</option>
+        <option value="falha-depois">Exclui, falha ao renumerar (pendência)</option>
+      </select>
+    </label>
+    <button class="btn" id="restaurar" type="button">Restaurar rota fictícia</button>
+  </div>
+
+  <section class="rota-tela" aria-label="Rota do roteirizador inteligente">
+    <div class="rota-cabeca">
+      <div class="quem">
+        <h2>Dr. Fictício Exemplo</h2>
+        <p>Visita Médica 01 · mot. Motorista Fictício<br>
+        não iniciada · saída <b>08:15</b> · volta <b id="volta-cabeca">14:20</b> · no Minha Rota</p>
+      </div>
+      <button class="fechar" type="button" aria-label="Fechar rota">×</button>
+    </div>
+    <div class="rota-corpo">
+      <div class="lista" id="lista-roteirizador" aria-label="Visitas da rota"></div>
+      <div class="mapa" aria-label="Mapa fictício da rota">
+        <svg class="ruas" viewBox="0 0 600 560" preserveAspectRatio="none" aria-hidden="true">
+          <rect width="600" height="560" fill="#e8f0e2"/>
+          <path d="M430 0 L600 0 L600 560 L500 560 C470 420 520 300 470 190 C440 120 445 60 430 0Z" fill="#bcd9ea"/>
+          <g stroke="#ffffff" stroke-width="13" fill="none" stroke-linecap="round">
+            <path d="M-10 470 C140 430 260 470 420 400 L610 350"/>
+            <path d="M60 570 C90 420 70 300 130 170 L190 -10"/>
+            <path d="M-10 250 C150 230 300 270 470 210 L610 180"/>
+            <path d="M250 570 C270 430 240 320 320 200 L380 -10"/>
+            <path d="M-10 90 C170 120 340 70 520 110"/>
+          </g>
+          <g stroke="#f6d38a" stroke-width="7" fill="none" stroke-linecap="round">
+            <path d="M-10 470 C140 430 260 470 420 400 L610 350"/>
+            <path d="M-10 250 C150 230 300 270 470 210 L610 180"/>
+          </g>
+          <g fill="#cfe3c2">
+            <ellipse cx="120" cy="350" rx="90" ry="55"/><ellipse cx="330" cy="470" rx="110" ry="60"/>
+            <ellipse cx="300" cy="140" rx="95" ry="50"/><ellipse cx="90" cy="130" rx="70" ry="45"/>
+          </g>
+          <polyline id="linha-rota" fill="none" stroke="#2456c8" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" points=""/>
+        </svg>
+        <div class="zoom"><button type="button" aria-label="Aproximar mapa">+</button><button type="button" aria-label="Afastar mapa">−</button></div>
+        <label class="ocultar"><input type="checkbox" checked> Ocultar os outros carros</label>
+        <div id="pinos"></div>
+        <div class="mapa-nota">Mapa fictício do preview</div>
+      </div>
+    </div>
+    <div class="rota-rodape">
+      <div class="metricas">
+        <span>Volta <b id="volta-de">14:20</b> → <b id="volta-para">14:20</b></span>
+        <span>Atrasos <b>0</b></span>
+        <span>Espera <b>0 min</b></span>
+        <span>Visitas <b id="total-visitas">6</b></span>
+      </div>
+      <div class="rodape-btns">
+        <button class="btn btn-plano" id="manter-plano" type="button">Manter plano original</button>
+        <button class="btn btn-previa" id="pre-visualizar" type="button">Pré-visualizar</button>
+        <button class="btn btn-ok" id="ok-proposta" type="button" disabled>OK, enviar proposta</button>
+      </div>
+      <div class="previa-aviso" id="previa-aviso" role="status"></div>
+    </div>
+  </section>
+
+  <section class="painel" aria-label="Solicitações">
+    <h2>Solicitações</h2>
+    <p class="sub">Pedido do profissional mantém duas etapas: aprovar não exclui; o botão de envio exclui, pela mesma execução da rota.</p>
+    <div class="solicitacao">
+      <div class="quem"><b>Paciente não será atendido</b>
+      <span id="solicitacao-texto">Paciente Fictício C · pedido do Dr. Fictício · <span class="selo-aprovado">Aprovado, aguardando envio</span></span></div>
+      <button class="btn btn-cheio" id="enviar-exclusao" type="button">Enviar exclusão</button>
+    </div>
+  </section>
+
+  <section class="painel" aria-label="Histórico">
+    <h2>Histórico de retiradas</h2>
+    <p class="sub">Quem retirou, quando, motivo, rota e posição. A cópia de desfazer vale só no mesmo dia.</p>
+    <ul class="historico" id="historico"><li class="vazio">Nenhuma retirada ainda neste preview.</li></ul>
+  </section>
+</main>
+
+<script src="retirada-rota-core.js"></script>
+<script src="retirada-rota.js"></script>
+<script>
+(function () {
+  'use strict';
+  var Core = window.RetiradaRotaCore;
+  var LIXEIRA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+    '<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/></svg>';
+  var INICIAL = [
+    { id: 'fic-1', paciente: 'Paciente Fictício A', horario: '08:56', duracaoMin: 30, lat: -22.99, lng: -43.36, bairro: 'Bairro Fictício Um', x: 18, y: 78,
+      selos: ['Sem janela', 'Endereço', 'Sem cadastro', '5ª em 30/11'] },
+    { id: 'fic-2', paciente: 'Paciente Fictício B', horario: '09:42', duracaoMin: 30, lat: -22.97, lng: -43.34, bairro: 'Bairro Fictício Dois', x: 30, y: 62,
+      selos: ['Sem janela', 'Endereço', 'Sem cadastro', '8ª em 09/11'] },
+    { id: 'fic-3', paciente: 'Paciente Fictício C', horario: '10:28', duracaoMin: 45, lat: -22.95, lng: -43.33, bairro: 'Bairro Fictício Três', x: 42, y: 48,
+      selos: ['Sem janela', 'Endereço'], janela: 'Cadastro 12:00–20:00 · usar', historico: '4ª em 02/11' },
+    { id: 'fic-4', paciente: 'Paciente Fictício D', horario: '11:35', duracaoMin: 30, lat: -22.93, lng: -43.31, bairro: 'Bairro Fictício Quatro', x: 55, y: 36,
+      selos: ['Sem janela', 'Endereço', 'Sem cadastro'] },
+    { id: 'fic-5', paciente: 'Paciente Fictício E', horario: '12:30', duracaoMin: 30, lat: -22.91, lng: -43.30, bairro: 'Bairro Fictício Cinco', x: 66, y: 25,
+      selos: ['Janela 12:00–14:00', 'Endereço', 'Cadastro ok'] },
+    { id: 'fic-6', paciente: 'Paciente Fictício F', horario: '13:25', duracaoMin: 30, lat: -22.89, lng: -43.28, bairro: 'Bairro Fictício Seis', x: 76, y: 15,
+      selos: ['Sem janela', 'Endereço', 'Sem cadastro'] }
+  ];
+  var visitas, historico, copias, seq, alterada;
+  function restaurar() {
+    visitas = INICIAL.map(function (v) { return Object.assign({}, v); });
+    historico = []; copias = {}; seq = 0; alterada = false;
+    document.getElementById('previa-aviso').className = 'previa-aviso';
+    render();
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function volta() {
+    if (!visitas.length) return '—';
+    var ultima = visitas[visitas.length - 1];
+    return Core.minParaHm(Core.hmParaMin(ultima.horario) + ultima.duracaoMin + 25);
+  }
+  function render() {
+    var el = document.getElementById('lista-roteirizador');
+    el.innerHTML = visitas.length ? visitas.map(function (v, i) {
+      var selos = (v.selos || []).map(function (s) { return '<span class="selo">' + esc(s) + '</span>'; }).join('');
+      if (v.janela) selos += '<span class="selo janela">' + esc(v.janela) + '</span>';
+      if (v.historico) selos += '<span class="selo">' + esc(v.historico) + '</span>';
+      return '<article class="cartao"><div class="pos">' + (i + 1) + '</div>' +
+        '<h3>' + esc(v.paciente) + '</h3>' +
+        '<div class="onde">' + esc(v.bairro) + ' · prev. <b>' + esc(v.horario) + '</b></div>' +
+        '<div class="setas">' +
+          '<button type="button" data-mover="-1:' + v.id + '" aria-label="Subir ' + esc(v.paciente) + '"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
+          '<button type="button" data-mover="1:' + v.id + '" aria-label="Descer ' + esc(v.paciente) + '"' + (i === visitas.length - 1 ? ' disabled' : '') + '>▼</button>' +
+        '</div>' +
+        '<div class="selos">' + selos + '</div>' +
+        '<button class="excluir" type="button" data-retirar="' + v.id + '">' + LIXEIRA + 'Excluir visita</button>' +
+        '</article>';
+    }).join('') : '<p class="vazio">Rota vazia neste preview. Restaure a rota fictícia para testar de novo.</p>';
+
+    el.querySelectorAll('[data-retirar]').forEach(function (b) {
+      b.addEventListener('click', function () { abrirRetirada('roteirizador', b.getAttribute('data-retirar')); });
+    });
+    el.querySelectorAll('[data-mover]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var partes = b.getAttribute('data-mover').split(':');
+        mover(partes[1], +partes[0]);
+      });
+    });
+
+    document.getElementById('pinos').innerHTML = visitas.map(function (v, i) {
+      return '<div class="pino" style="left:' + v.x + '%;top:' + v.y + '%">' + (i + 1) + '</div>';
+    }).join('');
+    document.getElementById('linha-rota').setAttribute('points',
+      visitas.map(function (v) { return (v.x * 6) + ',' + (v.y * 5.6); }).join(' '));
+
+    var v = volta();
+    document.getElementById('volta-cabeca').textContent = v;
+    document.getElementById('volta-para').textContent = v;
+    document.getElementById('total-visitas').textContent = visitas.length;
+    var ok = document.getElementById('ok-proposta');
+    ok.disabled = !alterada;
+    ok.className = 'btn btn-ok' + (alterada ? ' pronto' : '');
+
+    var aindaNaRota = visitas.some(function (x) { return x.id === 'fic-3'; });
+    var btnSol = document.getElementById('enviar-exclusao');
+    btnSol.disabled = !aindaNaRota;
+    document.getElementById('solicitacao-texto').innerHTML = aindaNaRota
+      ? 'Paciente Fictício C · pedido do Dr. Fictício · <span class="selo-aprovado">Aprovado, aguardando envio</span>'
+      : 'Paciente Fictício C · já retirado da rota neste preview';
+
+    document.getElementById('historico').innerHTML = historico.length
+      ? historico.map(function (h) {
+          return '<li><b>' + esc(h.paciente) + '</b> · posição ' + esc(h.posicao) + ' · ' + esc(h.horario) +
+            '<br><span class="selo-aprovado">' + esc(Core.rotuloMotivo(h.motivo)) + '</span> ' + esc(h.detalhe || '') +
+            '<br><small>Retirado por ' + esc(h.retirado_por) + ' em ' +
+            esc(new Date(h.retirado_em).toLocaleString('pt-BR')) + ' · origem: ' + esc(h.origem) +
+            (h.desfeita ? ' · <b>desfeita</b>' : '') + '</small></li>';
+        }).join('')
+      : '<li class="vazio">Nenhuma retirada ainda neste preview.</li>';
+  }
+  function mover(id, direcao) {
+    var i = visitas.findIndex(function (v) { return v.id === id; });
+    var j = i + direcao;
+    if (i < 0 || j < 0 || j >= visitas.length) return;
+    var horarios = visitas.map(function (v) { return v.horario; });
+    var tmp = visitas[i]; visitas[i] = visitas[j]; visitas[j] = tmp;
+    visitas = visitas.map(function (v, k) { return Object.assign({}, v, { horario: horarios[k] }); });
+    alterada = true;
+    render();
+  }
+
+  function simulacaoLigada() { return document.getElementById('simulacao').checked; }
+  function espera(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  /* Executor do preview. Simulação ligada: encena os passos com dados
+   * fictícios e diz que simulou. Desligada: trava segura, erro
+   * visível, nada excluído — igual ao comportamento real enquanto a
+   * execução não estiver provada e ligada. */
+  function executar(payload, visita, posicao) {
+    if (!simulacaoLigada()) {
+      return espera(300).then(function () {
+        return { ok: false, erro: 'Execução real ainda não ligada neste preview: a prova da exclusão ' +
+          'em visita fictícia aguarda autorização. Nada foi excluído; a visita continua na rota.' };
+      });
+    }
+    var cenario = document.getElementById('cenario').value;
+    return espera(500).then(function () {
+      if (cenario === 'falha-antes') {
+        var f = Core.classificarFalha('excluir');
+        return { ok: false, erro: 'Simulação de falha: o SimpliRoute recusou a exclusão. ' + f.mensagem };
+      }
+      var restantes = visitas.filter(function (v) { return v.id !== visita.id; });
+      if (payload.origem === 'roteirizador')
+        restantes = Core.reotimizarSimples(restantes, { lat: -23.00, lng: -43.37 });
+      var renumeradas = Core.renumerar(restantes.map(function (v) {
+        return { id: v.id, eta: v.horario, duracaoMin: v.duracaoMin };
+      }));
+      var porId = {};
+      renumeradas.forEach(function (r) { porId[r.id] = r; });
+      var retiradaId = 'ret-fic-' + (++seq);
+      copias[retiradaId] = { visita: Object.assign({}, visita), posicao: posicao,
+        copia: Core.copiaMinima({ id: visita.id, title: visita.paciente, route: 'rota-ficticia',
+          order: posicao, estimated_time_arrival: visita.horario }) };
+      var registro = Core.registroHistorico({
+        visitaId: visita.id, rotaId: 'rota-ficticia', paciente: visita.paciente,
+        posicao: posicao, horario: visita.horario, motivo: payload.motivo,
+        detalhe: payload.detalhe, origem: payload.origem,
+        solicitacaoId: payload.solicitacao_id
+      }, 'Lucas (preview)');
+      registro.retiradaId = retiradaId;
+      historico.unshift(registro);
+      visitas = restantes.map(function (v) {
+        return Object.assign({}, v, { horario: porId[v.id].eta });
+      });
+      alterada = true;
+      render();
+      if (cenario === 'falha-depois') {
+        var p = Core.classificarFalha('renumerar');
+        return { ok: false, pendencia: p.pendencia, retiradaId: retiradaId,
+          erro: 'Simulação de falha parcial: ' + p.mensagem +
+            ' Neste preview a lista já mostra a rota sem o paciente; na Central real a pendência fica aberta até retomar.' };
+      }
+      return { ok: true, simulado: true, retiradaId: retiradaId, passos: [
+        'Cópia mínima guardada para desfazer hoje',
+        'Visita excluída (simulado)',
+        'Rota relida, renumerada 1..' + visitas.length + ' e horários recalculados',
+        'Conferência de volta: paciente fora, ordem fechada',
+        'Rota republicada no app do profissional (simulado)',
+        'Popup "entendi" para profissional e motorista (simulado)',
+        'Histórico registrado'
+      ] };
+    });
+  }
+
+  function desfazer(retiradaId) {
+    if (!simulacaoLigada())
+      return Promise.resolve({ ok: false, erro: 'Desfazer real também aguarda a execução ligada. Nada foi alterado.' });
+    return espera(400).then(function () {
+      var guardado = copias[retiradaId];
+      if (!guardado || !Core.podeDesfazer(guardado.copia))
+        return { ok: false, erro: 'Cópia de desfazer vencida (vale só no mesmo dia). A retirada continua valendo.' };
+      visitas.splice(Math.min(guardado.posicao - 1, visitas.length), 0, guardado.visita);
+      var renumeradas = Core.renumerar(visitas.map(function (v) {
+        return { id: v.id, eta: v.horario, duracaoMin: v.duracaoMin };
+      }));
+      visitas = visitas.map(function (v, i) {
+        return Object.assign({}, v, { horario: renumeradas[i].eta });
+      });
+      historico.forEach(function (h) { if (h.retiradaId === retiradaId) h.desfeita = true; });
+      delete copias[retiradaId];
+      render();
+      return { ok: true, simulado: true };
+    });
+  }
+
+  function abrirRetirada(origem, visitaId, solicitacaoId) {
+    var posicao = visitas.findIndex(function (v) { return v.id === visitaId; }) + 1;
+    var visita = visitas[posicao - 1];
+    if (!visita) return;
+    var novaOrdem = null;
+    if (origem === 'roteirizador') {
+      novaOrdem = Core.reotimizarSimples(
+        visitas.filter(function (v) { return v.id !== visitaId; }),
+        { lat: -23.00, lng: -43.37 }).map(function (v) { return v.id; });
+    }
+    window.RetiradaRota.abrir({
+      visita: { id: visita.id, paciente: visita.paciente, rota: 'Visita Médica 01 · Dr. Fictício',
+        rotaId: 'rota-ficticia', posicao: posicao, horario: visita.horario, data: 'hoje (fictício)' },
+      origem: origem, solicitacaoId: solicitacaoId || null, novaOrdem: novaOrdem,
+      simulacao: simulacaoLigada(),
+      executar: function (payload) { return executar(payload, visita, posicao); },
+      desfazer: desfazer
+    });
+  }
+
+  document.getElementById('enviar-exclusao').addEventListener('click', function () {
+    abrirRetirada('solicitacao', 'fic-3', 'sol-ficticia-1');
+  });
+  document.getElementById('restaurar').addEventListener('click', restaurar);
+  document.getElementById('manter-plano').addEventListener('click', restaurar);
+  document.getElementById('pre-visualizar').addEventListener('click', function () {
+    var aviso = document.getElementById('previa-aviso');
+    aviso.textContent = 'Pré-visualização (simulação): ' + visitas.length + ' visitas na ordem da lista, ' +
+      'volta às ' + volta() + ', atrasos 0, espera 0 min. Nada foi enviado.';
+    aviso.className = 'previa-aviso on';
+  });
+  document.getElementById('ok-proposta').addEventListener('click', function () {
+    var aviso = document.getElementById('previa-aviso');
+    aviso.textContent = simulacaoLigada()
+      ? 'Proposta enviada (simulação com dados fictícios). Nada saiu deste preview.'
+      : 'Envio real ainda não ligado neste preview. Nada foi enviado.';
+    aviso.className = 'previa-aviso on';
+  });
+  restaurar();
+})();
+</script>
+</body>
+</html>
