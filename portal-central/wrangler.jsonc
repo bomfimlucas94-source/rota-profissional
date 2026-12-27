@@ -1,0 +1,27 @@
+{
+  // Minha Rota · Central de Operações dentro do Portal Logística (Fase 1).
+  // Sem endereço público: só o Worker "portal-logistica" chama este Worker (Service Binding "CENTRAL", caminho /central).
+  // Publicação: Workers Builds com "Diretório raiz" = portal-central (este arquivo). Ver README.md desta pasta.
+  "name": "minharota-central",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Antes de publicar, copia para dist/ só os arquivos da Central (build.mjs).
+  "build": { "command": "node build.mjs" },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
+  "kv_namespaces": [
+    // Token da sessão da equipe de cada pessoa (só no servidor, até 12 h).
+    // Cloudflare › Armazenamento e bancos de dados › KV › Criar "minharota-central-sessoes" e cole o ID abaixo.
+    { "binding": "SESSOES", "id": "COLE_AQUI_O_ID_DO_KV" }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://sizbevhqreaccxrlimup.supabase.co",
+    // Chave pública (a mesma que já está no central.html). As funções eq_* conferem o token.
+    "SUPABASE_ANON": "sb_publishable_sOPBmFvZMrGj3JvHzxIyYQ_4LsvUbSG"
+  },
+  "observability": { "enabled": true }
+  // Segredos (NÃO vão para o GitHub; Workers e Pages › minharota-central › Configurações › Variáveis e segredos, tipo Segredo):
+  //   PORTAL_ASSINATURA  — o mesmo valor do portal-logistica
+  //   SUPABASE_SERVICO   — chave de serviço do Supabase (sb_secret_... ou service_role); só usada em srv_sessao_portal
+}
