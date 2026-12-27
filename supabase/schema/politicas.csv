@@ -1,0 +1,9 @@
+schemaname,tablename,policyname,roles,cmd,qual,with_check
+public,entregas,equipe cria,{authenticated},INSERT,null,true
+public,entregas,equipe edita,{authenticated},UPDATE,true,true
+public,entregas,equipe le,{authenticated},SELECT,true,null
+public,mensagens,equipe escreve mensagens,{authenticated},INSERT,null,((autor = ( SELECT auth.uid() AS uid)) AND (anexo_removido = false) AND ((anexo_path IS NULL) OR (anexo_path ~~ (entrega_id || '/%'::text))))
+public,mensagens,equipe le mensagens,{authenticated},SELECT,true,null
+public,perfis,cria o proprio,{authenticated},INSERT,null,(id = ( SELECT auth.uid() AS uid))
+public,perfis,edita o proprio,{authenticated},UPDATE,(id = ( SELECT auth.uid() AS uid)),(id = ( SELECT auth.uid() AS uid))
+public,perfis,equipe ve nomes,{authenticated},SELECT,true,null

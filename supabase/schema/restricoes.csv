@@ -1,0 +1,110 @@
+esquema,tabela,nome,definicao
+app_rota,base_pendentes,base_pendentes_pkey,PRIMARY KEY (id)
+app_rota,bases,bases_pkey,PRIMARY KEY (chave)
+app_rota,canal_avisos,canal_avisos_para_check,"CHECK ((para = ANY (ARRAY['todos'::text, 'motoristas'::text, 'profissionais'::text])))"
+app_rota,canal_avisos,canal_avisos_pkey,PRIMARY KEY (id)
+app_rota,canal_lido,canal_lido_pkey,"PRIMARY KEY (tipo, uid)"
+app_rota,canal_msgs,canal_msgs_de_check,"CHECK ((de = ANY (ARRAY['logistica'::text, 'usuario'::text])))"
+app_rota,canal_msgs,canal_msgs_pkey,PRIMARY KEY (id)
+app_rota,canal_msgs,canal_msgs_tipo_check,"CHECK ((tipo = ANY (ARRAY['motorista'::text, 'profissional'::text])))"
+app_rota,chat_msgs,chat_msgs_de_check,"CHECK ((de = ANY (ARRAY['motorista'::text, 'medico'::text, 'central'::text])))"
+app_rota,chat_msgs,chat_msgs_pkey,PRIMARY KEY (id)
+app_rota,chat_msgs,chat_msgs_rota_id_fkey,FOREIGN KEY (rota_id) REFERENCES app_rota.rotas(id) ON DELETE CASCADE
+app_rota,chat_msgs,chat_msgs_texto_check,CHECK (((length(texto) >= 1) AND (length(texto) <= 500)))
+app_rota,duracoes,duracoes_pkey,PRIMARY KEY (titulo)
+app_rota,equipe,equipe_celular_key,UNIQUE (celular)
+app_rota,equipe,equipe_perfil_chk,"CHECK ((perfil = ANY (ARRAY['logistica'::text, 'adm_medico'::text, 'adm_enfermagem'::text])))"
+app_rota,equipe,equipe_pkey,PRIMARY KEY (id)
+app_rota,escala_publicada,escala_publicada_pkey,"PRIMARY KEY (data, placa)"
+app_rota,evo_meta,evo_meta_id_check,CHECK ((id = 1))
+app_rota,evo_meta,evo_meta_pkey,PRIMARY KEY (id)
+app_rota,evo_visitas,evo_visitas_pkey,PRIMARY KEY (sr_visit_id)
+app_rota,geotab_sessao,geotab_sessao_pkey,PRIMARY KEY (id)
+app_rota,integracao_log,integracao_log_pkey,PRIMARY KEY (id)
+app_rota,janelas_pacientes,janelas_pacientes_equipe_check,"CHECK ((equipe = ANY (ARRAY['medica'::text, 'enfermagem'::text])))"
+app_rota,janelas_pacientes,janelas_pacientes_id_consulta_check,CHECK ((id_consulta ~ '^\d+$'::text))
+app_rota,janelas_pacientes,janelas_pacientes_id_consulta_key,UNIQUE (id_consulta)
+app_rota,janelas_pacientes,janelas_pacientes_observacao_check,CHECK (((observacao IS NULL) OR (length(observacao) <= 500)))
+app_rota,janelas_pacientes,janelas_pacientes_pkey,PRIMARY KEY (id)
+app_rota,janelas_pacientes_hist,janelas_pacientes_hist_pkey,PRIMARY KEY (id)
+app_rota,lists_alteracoes,lists_alteracoes_pkey,PRIMARY KEY (id)
+app_rota,lists_importacoes,lists_importacoes_equipe_id_fkey,FOREIGN KEY (equipe_id) REFERENCES app_rota.equipe(id) ON DELETE SET NULL
+app_rota,lists_importacoes,lists_importacoes_pkey,PRIMARY KEY (id)
+app_rota,lists_janelas_bkp_20261124,lists_janelas_pkey,PRIMARY KEY (id)
+app_rota,loc_envios,loc_envios_motorista_id_fkey,FOREIGN KEY (motorista_id) REFERENCES app_rota.mot_app(id)
+app_rota,loc_envios,loc_envios_pkey,PRIMARY KEY (id)
+app_rota,loc_envios,loc_envios_status_check,"CHECK ((status = ANY (ARRAY['pendente'::text, 'aplicada'::text, 'recusada'::text])))"
+app_rota,manut_itens,manut_itens_pkey,"PRIMARY KEY (turno_id, defeito)"
+app_rota,manut_itens,manut_itens_status_check,"CHECK ((status = ANY (ARRAY['aberto'::text, 'programado'::text, 'resolvido'::text])))"
+app_rota,manut_itens,manut_itens_turno_id_fkey,FOREIGN KEY (turno_id) REFERENCES app_rota.mot_turnos(id) ON DELETE CASCADE
+app_rota,manut_prio,manut_prio_pkey,"PRIMARY KEY (placa, defeito)"
+app_rota,manut_prio,manut_prio_prio_check,"CHECK ((prio = ANY (ARRAY['alta'::text, 'urgente'::text])))"
+app_rota,mot_app,mot_app_celular_key,UNIQUE (celular)
+app_rota,mot_app,mot_app_gps_codigo_key,UNIQUE (gps_codigo)
+app_rota,mot_app,mot_app_pkey,PRIMARY KEY (id)
+app_rota,mot_app,mot_app_tipo_check,"CHECK ((tipo = ANY (ARRAY['solar'::text, 'moto'::text, 'terceiro'::text])))"
+app_rota,mot_folga_cfg,mot_folga_cfg_pkey,PRIMARY KEY (ym)
+app_rota,mot_folga_pedidos,mot_folga_pedidos_motorista_id_fkey,FOREIGN KEY (motorista_id) REFERENCES app_rota.mot_app(id)
+app_rota,mot_folga_pedidos,mot_folga_pedidos_pkey,PRIMARY KEY (id)
+app_rota,mot_folga_pedidos,mot_folga_pedidos_status_check,"CHECK ((status = ANY (ARRAY['pendente'::text, 'aprovado'::text, 'recusado'::text, 'cancelado'::text])))"
+app_rota,mot_folgas,mot_folgas_motorista_id_fkey,FOREIGN KEY (motorista_id) REFERENCES app_rota.mot_app(id) ON DELETE SET NULL
+app_rota,mot_folgas,mot_folgas_pkey,"PRIMARY KEY (ym, cid)"
+app_rota,mot_ocorrencias,mot_ocorrencias_motorista_id_fkey,FOREIGN KEY (motorista_id) REFERENCES app_rota.mot_app(id)
+app_rota,mot_ocorrencias,mot_ocorrencias_pkey,PRIMARY KEY (id)
+app_rota,mot_ocorrencias,mot_ocorrencias_rota_id_fkey,FOREIGN KEY (rota_id) REFERENCES app_rota.rotas(id) ON DELETE SET NULL
+app_rota,mot_ocorrencias,mot_ocorrencias_turno_id_fkey,FOREIGN KEY (turno_id) REFERENCES app_rota.mot_turnos(id) ON DELETE SET NULL
+app_rota,mot_posicoes,mot_posicoes_motorista_id_fkey,FOREIGN KEY (motorista_id) REFERENCES app_rota.mot_app(id) ON DELETE CASCADE
+app_rota,mot_posicoes,mot_posicoes_pkey,PRIMARY KEY (id)
+app_rota,mot_sessoes,mot_sessoes_motorista_id_fkey,FOREIGN KEY (motorista_id) REFERENCES app_rota.mot_app(id) ON DELETE CASCADE
+app_rota,mot_sessoes,mot_sessoes_pkey,PRIMARY KEY (token)
+app_rota,mot_turnos,mot_turnos_motorista_id_fkey,FOREIGN KEY (motorista_id) REFERENCES app_rota.mot_app(id)
+app_rota,mot_turnos,mot_turnos_pkey,PRIMARY KEY (id)
+app_rota,motoristas,motoristas_pkey,PRIMARY KEY (id)
+app_rota,municipios_rj,municipios_rj_pkey,PRIMARY KEY (cod)
+app_rota,pacientes_local,pacientes_local_envio_id_fkey,FOREIGN KEY (envio_id) REFERENCES app_rota.loc_envios(id)
+app_rota,pacientes_local,pacientes_local_pkey,PRIMARY KEY (paciente_norm)
+app_rota,planos_central,planos_central_pkey,PRIMARY KEY (id)
+app_rota,posicoes,posicoes_pkey,PRIMARY KEY (motorista_norm)
+app_rota,prof_base,prof_base_pkey,PRIMARY KEY (skill_id)
+app_rota,profissionais,profissionais_celular_key,UNIQUE (celular)
+app_rota,profissionais,profissionais_pkey,PRIMARY KEY (id)
+app_rota,push_equipe,push_equipe_equipe_id_fkey,FOREIGN KEY (equipe_id) REFERENCES app_rota.equipe(id) ON DELETE CASCADE
+app_rota,push_equipe,push_equipe_pkey,PRIMARY KEY (endpoint)
+app_rota,push_erros,push_erros_pkey,PRIMARY KEY (id)
+app_rota,push_log,push_log_pkey,PRIMARY KEY (id)
+app_rota,push_mot,push_mot_pkey,PRIMARY KEY (endpoint)
+app_rota,push_subs,push_subs_pkey,PRIMARY KEY (endpoint)
+app_rota,push_subs,push_subs_profissional_id_fkey,FOREIGN KEY (profissional_id) REFERENCES app_rota.profissionais(id) ON DELETE CASCADE
+app_rota,rota_ajustes,rota_ajustes_pkey,PRIMARY KEY (id)
+app_rota,rotas,rotas_data_placa_key,"UNIQUE (data, placa)"
+app_rota,rotas,rotas_pkey,PRIMARY KEY (id)
+app_rota,rotas,rotas_profissional_id_fkey,FOREIGN KEY (profissional_id) REFERENCES app_rota.profissionais(id)
+app_rota,rotas_auto_log,rotas_auto_log_pkey,PRIMARY KEY (id)
+app_rota,rotas_auto_log,rotas_auto_log_rota_id_fkey,FOREIGN KEY (rota_id) REFERENCES app_rota.rotas(id) ON DELETE CASCADE
+app_rota,roteador_cache,roteador_cache_pkey,PRIMARY KEY (dia)
+app_rota,sessoes,sessoes_pkey,PRIMARY KEY (token)
+app_rota,sessoes,sessoes_profissional_id_fkey,FOREIGN KEY (profissional_id) REFERENCES app_rota.profissionais(id) ON DELETE CASCADE
+app_rota,sessoes_equipe,sessoes_equipe_equipe_id_fkey,FOREIGN KEY (equipe_id) REFERENCES app_rota.equipe(id) ON DELETE CASCADE
+app_rota,sessoes_equipe,sessoes_equipe_pkey,PRIMARY KEY (token)
+app_rota,solicitacoes,solicitacoes_pkey,PRIMARY KEY (id)
+app_rota,solicitacoes,solicitacoes_resp_status_check,"CHECK ((resp_status = ANY (ARRAY['aguardando'::text, 'confirmado'::text, 'nao_confirmado'::text])))"
+app_rota,solicitacoes,solicitacoes_rota_id_fkey,FOREIGN KEY (rota_id) REFERENCES app_rota.rotas(id) ON DELETE SET NULL
+app_rota,solicitacoes,solicitacoes_status_check,"CHECK ((status = ANY (ARRAY['pendente'::text, 'aprovada'::text, 'recusada'::text, 'aplicada'::text])))"
+app_rota,solicitacoes,solicitacoes_tipo_check,"CHECK ((tipo = ANY (ARRAY['horario_fixo'::text, 'nao_antes'::text, 'trocar_ordem'::text, 'nao_atender'::text, 'observacao'::text])))"
+app_rota,sr_codriver_log,sr_codriver_log_pkey,PRIMARY KEY (id)
+app_rota,sr_zonas,sr_zonas_pkey,PRIMARY KEY (id)
+app_rota,sr_zonas_tipos,sr_zonas_tipos_pkey,PRIMARY KEY (tipo)
+app_rota,terc_pontos,terc_pontos_pkey,PRIMARY KEY (visita_id)
+app_rota,terc_rotas,terc_rotas_pkey,PRIMARY KEY (route_id)
+app_rota,ticket_importacoes,ticket_importacoes_pkey,PRIMARY KEY (id)
+app_rota,ticket_saldos,ticket_saldos_pkey,PRIMARY KEY (placa)
+app_rota,visualizacoes,visualizacoes_pkey,PRIMARY KEY (id)
+public,entregas,entregas_pkey,PRIMARY KEY (id)
+public,mensagens,mensagens_autor_fkey,FOREIGN KEY (autor) REFERENCES auth.users(id)
+public,mensagens,mensagens_entrega_id_fkey,FOREIGN KEY (entrega_id) REFERENCES entregas(id) ON DELETE CASCADE
+public,mensagens,mensagens_pkey,PRIMARY KEY (id)
+public,mensagens,mensagens_texto_check,CHECK ((char_length(texto) <= 4000))
+public,perfis,perfis_equipe_check,"CHECK ((equipe = ANY (ARRAY['Farmácia'::text, 'Logística'::text])))"
+public,perfis,perfis_id_fkey,FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE
+public,perfis,perfis_pkey,PRIMARY KEY (id)
+public,visitas_simpliroute,visitas_simpliroute_pkey,PRIMARY KEY (visita_id)

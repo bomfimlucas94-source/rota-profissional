@@ -1,0 +1,546 @@
+table_schema,table_name,column_name,data_type,is_nullable,column_default
+app_rota,base_pendentes,id,bigint,NO,nextval('app_rota.base_pendentes_id_seq'::regclass)
+app_rota,base_pendentes,em,timestamp with time zone,NO,now()
+app_rota,base_pendentes,motorista_id,integer,YES,null
+app_rota,base_pendentes,placa,text,YES,null
+app_rota,base_pendentes,device_id,text,YES,null
+app_rota,base_pendentes,rota_id,text,YES,null
+app_rota,base_pendentes,ultima_geotab,timestamp with time zone,YES,null
+app_rota,base_pendentes,lat,double precision,YES,null
+app_rota,base_pendentes,lng,double precision,YES,null
+app_rota,base_pendentes,resultado,text,YES,null
+app_rota,base_pendentes,base,text,YES,null
+app_rota,base_pendentes,distancia_m,integer,YES,null
+app_rota,base_pendentes,conferido_em,timestamp with time zone,YES,null
+app_rota,base_pendentes,detalhe,jsonb,YES,null
+app_rota,bases,chave,text,NO,null
+app_rota,bases,endereco,text,NO,''::text
+app_rota,bases,lat,double precision,NO,null
+app_rota,bases,lng,double precision,NO,null
+app_rota,bases,atualizado_em,timestamp with time zone,NO,now()
+app_rota,bases,atualizado_por,text,YES,null
+app_rota,canal_avisos,id,bigint,NO,nextval('app_rota.canal_avisos_id_seq'::regclass)
+app_rota,canal_avisos,em,timestamp with time zone,NO,now()
+app_rota,canal_avisos,para,text,NO,null
+app_rota,canal_avisos,autor,text,YES,null
+app_rota,canal_avisos,autor_id,bigint,YES,null
+app_rota,canal_avisos,texto,text,NO,null
+app_rota,canal_lido,tipo,text,NO,null
+app_rota,canal_lido,uid,bigint,NO,null
+app_rota,canal_lido,lido_usuario,timestamp with time zone,YES,null
+app_rota,canal_lido,lido_log,timestamp with time zone,YES,null
+app_rota,canal_msgs,id,bigint,NO,nextval('app_rota.canal_msgs_id_seq'::regclass)
+app_rota,canal_msgs,em,timestamp with time zone,NO,now()
+app_rota,canal_msgs,tipo,text,NO,null
+app_rota,canal_msgs,uid,bigint,NO,null
+app_rota,canal_msgs,de,text,NO,null
+app_rota,canal_msgs,autor,text,YES,null
+app_rota,canal_msgs,autor_id,bigint,YES,null
+app_rota,canal_msgs,texto,text,NO,null
+app_rota,chat_msgs,id,bigint,NO,nextval('app_rota.chat_msgs_id_seq'::regclass)
+app_rota,chat_msgs,rota_id,bigint,NO,null
+app_rota,chat_msgs,de,text,NO,null
+app_rota,chat_msgs,autor,text,NO,null
+app_rota,chat_msgs,autor_id,bigint,YES,null
+app_rota,chat_msgs,texto,text,NO,null
+app_rota,chat_msgs,pronta,boolean,NO,false
+app_rota,chat_msgs,em,timestamp with time zone,NO,now()
+app_rota,chat_msgs,lida_med,timestamp with time zone,YES,null
+app_rota,chat_msgs,lida_mot,timestamp with time zone,YES,null
+app_rota,duracoes,titulo,text,NO,null
+app_rota,duracoes,med,numeric,NO,null
+app_rota,duracoes,n,integer,NO,null
+app_rota,duracoes,atualizado_em,timestamp with time zone,NO,now()
+app_rota,equipe,id,bigint,NO,nextval('app_rota.equipe_id_seq'::regclass)
+app_rota,equipe,nome,text,NO,null
+app_rota,equipe,celular,text,NO,null
+app_rota,equipe,pin_hash,text,NO,null
+app_rota,equipe,ativo,boolean,NO,true
+app_rota,equipe,falhas,integer,NO,0
+app_rota,equipe,bloqueado_ate,timestamp with time zone,YES,null
+app_rota,equipe,criado_em,timestamp with time zone,NO,now()
+app_rota,equipe,trocar_pin,boolean,NO,true
+app_rota,equipe,perfil,text,NO,'logistica'::text
+app_rota,escala_publicada,data,date,NO,null
+app_rota,escala_publicada,placa,text,NO,null
+app_rota,escala_publicada,motorista,text,YES,null
+app_rota,escala_publicada,profissional,text,YES,null
+app_rota,escala_publicada,especialidade,text,YES,null
+app_rota,escala_publicada,tag,text,YES,null
+app_rota,escala_publicada,publicado_em,timestamp with time zone,NO,now()
+app_rota,evo_meta,id,integer,NO,1
+app_rota,evo_meta,base_iw,timestamp with time zone,YES,null
+app_rota,evo_meta,evol_atualizado,text,YES,null
+app_rota,evo_meta,cons_atualizado,text,YES,null
+app_rota,evo_meta,sincronizado_em,timestamp with time zone,YES,null
+app_rota,evo_meta,linhas,integer,YES,null
+app_rota,evo_meta,erro,text,YES,null
+app_rota,evo_visitas,sr_visit_id,bigint,NO,null
+app_rota,evo_visitas,data,date,NO,null
+app_rota,evo_visitas,tipo,text,YES,null
+app_rota,evo_visitas,paciente,text,YES,null
+app_rota,evo_visitas,profissional,text,YES,null
+app_rota,evo_visitas,checkout,timestamp with time zone,YES,null
+app_rota,evo_visitas,ref,text,YES,null
+app_rota,evo_visitas,vinculo,boolean,NO,false
+app_rota,evo_visitas,evo_em,timestamp with time zone,YES,null
+app_rota,evo_visitas,atualizado_em,timestamp with time zone,NO,now()
+app_rota,geotab_sessao,id,integer,NO,1
+app_rota,geotab_sessao,credenciais,jsonb,YES,null
+app_rota,geotab_sessao,servidor,text,YES,null
+app_rota,geotab_sessao,atualizado_em,timestamp with time zone,YES,now()
+app_rota,integracao_log,id,bigint,NO,nextval('app_rota.integracao_log_id_seq'::regclass)
+app_rota,integracao_log,em,timestamp with time zone,YES,now()
+app_rota,integracao_log,motorista_id,bigint,YES,null
+app_rota,integracao_log,acao,text,YES,null
+app_rota,integracao_log,ok,boolean,YES,null
+app_rota,integracao_log,detalhe,text,YES,null
+app_rota,janelas_pacientes,id,bigint,NO,nextval('app_rota.janelas_pacientes_id_seq'::regclass)
+app_rota,janelas_pacientes,paciente,text,NO,null
+app_rota,janelas_pacientes,paciente_norm,text,NO,null
+app_rota,janelas_pacientes,id_consulta,text,YES,null
+app_rota,janelas_pacientes,janela_de,time without time zone,YES,null
+app_rota,janelas_pacientes,janela_ate,time without time zone,YES,null
+app_rota,janelas_pacientes,ativo,boolean,NO,true
+app_rota,janelas_pacientes,observacao,text,YES,null
+app_rota,janelas_pacientes,origem,text,NO,'central'::text
+app_rota,janelas_pacientes,criado_em,timestamp with time zone,NO,now()
+app_rota,janelas_pacientes,criado_por,text,YES,null
+app_rota,janelas_pacientes,atualizado_em,timestamp with time zone,NO,now()
+app_rota,janelas_pacientes,atualizado_por,text,YES,null
+app_rota,janelas_pacientes,equipe,text,NO,'medica'::text
+app_rota,janelas_pacientes_hist,id,bigint,NO,nextval('app_rota.janelas_pacientes_hist_id_seq'::regclass)
+app_rota,janelas_pacientes_hist,janela_id,bigint,NO,null
+app_rota,janelas_pacientes_hist,em,timestamp with time zone,NO,now()
+app_rota,janelas_pacientes_hist,por,text,YES,null
+app_rota,janelas_pacientes_hist,acao,text,NO,null
+app_rota,janelas_pacientes_hist,antes,jsonb,YES,null
+app_rota,janelas_pacientes_hist,depois,jsonb,YES,null
+app_rota,lists_alteracoes,id,bigint,NO,nextval('app_rota.lists_alteracoes_id_seq'::regclass)
+app_rota,lists_alteracoes,em,timestamp with time zone,NO,now()
+app_rota,lists_alteracoes,equipe,text,YES,null
+app_rota,lists_alteracoes,ajuste_id,bigint,YES,null
+app_rota,lists_alteracoes,paciente,text,NO,null
+app_rota,lists_alteracoes,paciente_norm,text,NO,null
+app_rota,lists_alteracoes,id_consulta,text,YES,null
+app_rota,lists_alteracoes,de,text,YES,null
+app_rota,lists_alteracoes,ate,text,YES,null
+app_rota,lists_alteracoes,antes,jsonb,YES,null
+app_rota,lists_alteracoes,exportado_em,timestamp with time zone,YES,null
+app_rota,lists_alteracoes,exportado_por,text,YES,null
+app_rota,lists_importacoes,id,bigint,NO,nextval('app_rota.lists_importacoes_id_seq'::regclass)
+app_rota,lists_importacoes,em,timestamp with time zone,NO,now()
+app_rota,lists_importacoes,equipe_id,bigint,YES,null
+app_rota,lists_importacoes,arquivo,text,YES,null
+app_rota,lists_importacoes,linhas,integer,YES,null
+app_rota,lists_importacoes,pacientes,integer,YES,null
+app_rota,lists_janelas,id,bigint,YES,null
+app_rota,lists_janelas,paciente,text,YES,null
+app_rota,lists_janelas,paciente_norm,text,YES,null
+app_rota,lists_janelas,id_consulta,text,YES,null
+app_rota,lists_janelas,de,time without time zone,YES,null
+app_rota,lists_janelas,ate,time without time zone,YES,null
+app_rota,lists_janelas_bkp_20261124,id,bigint,NO,nextval('app_rota.lists_janelas_id_seq'::regclass)
+app_rota,lists_janelas_bkp_20261124,paciente,text,NO,null
+app_rota,lists_janelas_bkp_20261124,paciente_norm,text,NO,null
+app_rota,lists_janelas_bkp_20261124,id_consulta,text,YES,null
+app_rota,lists_janelas_bkp_20261124,de,time without time zone,YES,null
+app_rota,lists_janelas_bkp_20261124,ate,time without time zone,YES,null
+app_rota,loc_envios,id,bigint,NO,nextval('app_rota.loc_envios_id_seq'::regclass)
+app_rota,loc_envios,criado_em,timestamp with time zone,NO,now()
+app_rota,loc_envios,motorista_id,bigint,YES,null
+app_rota,loc_envios,motorista,text,YES,null
+app_rota,loc_envios,data,date,NO,null
+app_rota,loc_envios,sr_visit_id,bigint,NO,null
+app_rota,loc_envios,sr_route_id,text,YES,null
+app_rota,loc_envios,paciente,text,NO,null
+app_rota,loc_envios,paciente_norm,text,NO,null
+app_rota,loc_envios,ref,text,YES,null
+app_rota,loc_envios,endereco,text,YES,null
+app_rota,loc_envios,tipo_visita,text,YES,null
+app_rota,loc_envios,profissional,text,YES,null
+app_rota,loc_envios,placa,text,YES,null
+app_rota,loc_envios,lat_sr,double precision,YES,null
+app_rota,loc_envios,lng_sr,double precision,YES,null
+app_rota,loc_envios,lat,double precision,NO,null
+app_rota,loc_envios,lng,double precision,NO,null
+app_rota,loc_envios,prec,integer,YES,null
+app_rota,loc_envios,dist_m,integer,YES,null
+app_rota,loc_envios,nota,text,YES,null
+app_rota,loc_envios,status,text,NO,'pendente'::text
+app_rota,loc_envios,tratado_em,timestamp with time zone,YES,null
+app_rota,loc_envios,tratado_por,text,YES,null
+app_rota,loc_envios,obs,text,YES,null
+app_rota,loc_envios,visitas_corrigidas,integer,YES,null
+app_rota,manut_itens,turno_id,bigint,NO,null
+app_rota,manut_itens,defeito,text,NO,null
+app_rota,manut_itens,status,text,NO,'aberto'::text
+app_rota,manut_itens,programado_para,date,YES,null
+app_rota,manut_itens,obs,text,YES,null
+app_rota,manut_itens,por,text,YES,null
+app_rota,manut_itens,em,timestamp with time zone,YES,now()
+app_rota,manut_prio,placa,text,NO,null
+app_rota,manut_prio,defeito,text,NO,null
+app_rota,manut_prio,prio,text,NO,null
+app_rota,manut_prio,atualizado_em,timestamp with time zone,NO,now()
+app_rota,manut_prio,atualizado_por,text,YES,null
+app_rota,mot_app,id,bigint,NO,nextval('app_rota.mot_app_id_seq'::regclass)
+app_rota,mot_app,nome,text,NO,null
+app_rota,mot_app,celular,text,YES,null
+app_rota,mot_app,pin_hash,text,YES,null
+app_rota,mot_app,ativo,boolean,NO,true
+app_rota,mot_app,trocar_pin,boolean,NO,true
+app_rota,mot_app,falhas,integer,NO,0
+app_rota,mot_app,bloqueado_ate,timestamp with time zone,YES,null
+app_rota,mot_app,geotab_id,text,YES,null
+app_rota,mot_app,sr_id,bigint,YES,null
+app_rota,mot_app,criado_em,timestamp with time zone,YES,now()
+app_rota,mot_app,respostas,jsonb,YES,null
+app_rota,mot_app,tipo,text,NO,'solar'::text
+app_rota,mot_app,empresa,text,YES,null
+app_rota,mot_app,placa,text,YES,null
+app_rota,mot_app,gps_codigo,text,YES,null
+app_rota,mot_app,gps_visto_em,timestamp with time zone,YES,null
+app_rota,mot_folga_cfg,ym,text,NO,null
+app_rota,mot_folga_cfg,max_dia,integer,NO,2
+app_rota,mot_folga_cfg,publicado_em,timestamp with time zone,YES,null
+app_rota,mot_folga_cfg,publicado_por,text,YES,null
+app_rota,mot_folga_pedidos,id,bigint,NO,nextval('app_rota.mot_folga_pedidos_id_seq'::regclass)
+app_rota,mot_folga_pedidos,ym,text,NO,null
+app_rota,mot_folga_pedidos,cid,text,NO,null
+app_rota,mot_folga_pedidos,motorista_id,bigint,NO,null
+app_rota,mot_folga_pedidos,de,date,YES,null
+app_rota,mot_folga_pedidos,para,date,NO,null
+app_rota,mot_folga_pedidos,motivo,text,YES,null
+app_rota,mot_folga_pedidos,status,text,NO,'pendente'::text
+app_rota,mot_folga_pedidos,resposta,text,YES,null
+app_rota,mot_folga_pedidos,criado_em,timestamp with time zone,NO,now()
+app_rota,mot_folga_pedidos,respondido_em,timestamp with time zone,YES,null
+app_rota,mot_folga_pedidos,respondido_por,text,YES,null
+app_rota,mot_folgas,ym,text,NO,null
+app_rota,mot_folgas,cid,text,NO,null
+app_rota,mot_folgas,nome,text,NO,null
+app_rota,mot_folgas,motorista_id,bigint,YES,null
+app_rota,mot_folgas,dia,date,YES,null
+app_rota,mot_folgas,plantoes,ARRAY,NO,'{}'::date[]
+app_rota,mot_folgas,origem,text,YES,null
+app_rota,mot_folgas,sem_direito,text,YES,null
+app_rota,mot_folgas,atualizado_em,timestamp with time zone,NO,now()
+app_rota,mot_ocorrencias,id,bigint,NO,nextval('app_rota.mot_ocorrencias_id_seq'::regclass)
+app_rota,mot_ocorrencias,motorista_id,bigint,NO,null
+app_rota,mot_ocorrencias,turno_id,bigint,YES,null
+app_rota,mot_ocorrencias,placa,text,YES,null
+app_rota,mot_ocorrencias,tipo,text,NO,null
+app_rota,mot_ocorrencias,texto,text,YES,null
+app_rota,mot_ocorrencias,valor,numeric,YES,null
+app_rota,mot_ocorrencias,foto,text,YES,null
+app_rota,mot_ocorrencias,rota_id,bigint,YES,null
+app_rota,mot_ocorrencias,avisou_medico,boolean,NO,false
+app_rota,mot_ocorrencias,em,timestamp with time zone,NO,now()
+app_rota,mot_ocorrencias,visto_em,timestamp with time zone,YES,null
+app_rota,mot_ocorrencias,visto_por,text,YES,null
+app_rota,mot_ocorrencias,reembolsado_em,timestamp with time zone,YES,null
+app_rota,mot_ocorrencias,reembolsado_por,text,YES,null
+app_rota,mot_posicoes,id,bigint,NO,nextval('app_rota.mot_posicoes_id_seq'::regclass)
+app_rota,mot_posicoes,motorista_id,bigint,NO,null
+app_rota,mot_posicoes,turno_id,bigint,YES,null
+app_rota,mot_posicoes,em,timestamp with time zone,NO,null
+app_rota,mot_posicoes,lat,double precision,NO,null
+app_rota,mot_posicoes,lng,double precision,NO,null
+app_rota,mot_posicoes,velocidade,real,YES,null
+app_rota,mot_posicoes,precisao,real,YES,null
+app_rota,mot_posicoes,bateria,real,YES,null
+app_rota,mot_posicoes,fonte,text,NO,'traccar'::text
+app_rota,mot_posicoes,recebido_em,timestamp with time zone,NO,now()
+app_rota,mot_sessoes,token,text,NO,null
+app_rota,mot_sessoes,motorista_id,bigint,NO,null
+app_rota,mot_sessoes,criado_em,timestamp with time zone,YES,now()
+app_rota,mot_sessoes,expira_em,timestamp with time zone,YES,(now() + '16:00:00'::interval)
+app_rota,mot_sessoes,leitura,boolean,NO,false
+app_rota,mot_sessoes,equipe_id,bigint,YES,null
+app_rota,mot_turnos,id,bigint,NO,nextval('app_rota.mot_turnos_id_seq'::regclass)
+app_rota,mot_turnos,motorista_id,bigint,NO,null
+app_rota,mot_turnos,dia,date,NO,((now() AT TIME ZONE 'America/Sao_Paulo'::text))::date
+app_rota,mot_turnos,device_id,text,YES,null
+app_rota,mot_turnos,placa,text,YES,null
+app_rota,mot_turnos,entrou_em,timestamp with time zone,YES,null
+app_rota,mot_turnos,entrou_dc,text,YES,null
+app_rota,mot_turnos,distancia_m,integer,YES,null
+app_rota,mot_turnos,verif,jsonb,YES,null
+app_rota,mot_turnos,inspecao_id,text,YES,null
+app_rota,mot_turnos,inspecao_em,timestamp with time zone,YES,null
+app_rota,mot_turnos,defeitos,jsonb,YES,null
+app_rota,mot_turnos,critico,boolean,YES,false
+app_rota,mot_turnos,saiu_em,timestamp with time zone,YES,null
+app_rota,mot_turnos,saiu_dc,text,YES,null
+app_rota,mot_turnos,auto_encerrado,boolean,YES,false
+app_rota,mot_turnos,visto_em,timestamp with time zone,YES,null
+app_rota,mot_turnos,liberado_em,timestamp with time zone,YES,null
+app_rota,mot_turnos,liberado_por,text,YES,null
+app_rota,mot_turnos,liberacao_obs,text,YES,null
+app_rota,mot_turnos,geotab_erro,text,YES,null
+app_rota,motoristas,id,bigint,NO,nextval('app_rota.motoristas_id_seq'::regclass)
+app_rota,motoristas,nome,text,NO,null
+app_rota,motoristas,celular,text,NO,null
+app_rota,motoristas,ativo,boolean,NO,true
+app_rota,motoristas,criado_em,timestamp with time zone,YES,now()
+app_rota,municipios_rj,cod,text,NO,null
+app_rota,municipios_rj,nome,text,NO,null
+app_rota,municipios_rj,geom,USER-DEFINED,YES,null
+app_rota,pacientes_local,paciente_norm,text,NO,null
+app_rota,pacientes_local,paciente,text,NO,null
+app_rota,pacientes_local,ref,text,YES,null
+app_rota,pacientes_local,lat,double precision,NO,null
+app_rota,pacientes_local,lng,double precision,NO,null
+app_rota,pacientes_local,nota,text,YES,null
+app_rota,pacientes_local,envio_id,bigint,YES,null
+app_rota,pacientes_local,atualizado_em,timestamp with time zone,NO,now()
+app_rota,pacientes_local,atualizado_por,text,YES,null
+app_rota,pacientes_local,auto_em,timestamp with time zone,YES,null
+app_rota,pacientes_local,auto_n,integer,YES,0
+app_rota,planos_central,id,bigint,NO,nextval('app_rota.planos_central_id_seq'::regclass)
+app_rota,planos_central,criado_em,timestamp with time zone,NO,now()
+app_rota,planos_central,criado_por,text,YES,null
+app_rota,planos_central,data,date,NO,null
+app_rota,planos_central,equipe,text,YES,null
+app_rota,planos_central,sr_plan_id,text,YES,null
+app_rota,planos_central,nome,text,YES,null
+app_rota,planos_central,rotas,integer,YES,null
+app_rota,planos_central,visitas,integer,YES,null
+app_rota,planos_central,detalhe,jsonb,YES,null
+app_rota,posicoes,motorista_norm,text,NO,null
+app_rota,posicoes,motorista,text,YES,null
+app_rota,posicoes,geotab_user,text,YES,null
+app_rota,posicoes,device_id,text,YES,null
+app_rota,posicoes,veiculo,text,YES,null
+app_rota,posicoes,lat,double precision,YES,null
+app_rota,posicoes,lng,double precision,YES,null
+app_rota,posicoes,velocidade,numeric,YES,null
+app_rota,posicoes,direcao,integer,YES,null
+app_rota,posicoes,dirigindo,boolean,YES,null
+app_rota,posicoes,comunicando,boolean,YES,null
+app_rota,posicoes,posicao_em,timestamp with time zone,YES,null
+app_rota,posicoes,consultado_em,timestamp with time zone,YES,now()
+app_rota,posicoes,erro,text,YES,null
+app_rota,prof_base,skill_id,bigint,NO,null
+app_rota,prof_base,profissional,text,NO,null
+app_rota,prof_base,endereco,text,YES,null
+app_rota,prof_base,lat,double precision,YES,null
+app_rota,prof_base,lng,double precision,YES,null
+app_rota,prof_base,atualizado_em,timestamp with time zone,NO,now()
+app_rota,prof_base,atualizado_por,text,YES,null
+app_rota,profissionais,id,bigint,NO,nextval('app_rota.profissionais_id_seq'::regclass)
+app_rota,profissionais,nome,text,NO,null
+app_rota,profissionais,celular,text,NO,null
+app_rota,profissionais,especialidade,text,YES,null
+app_rota,profissionais,pin_hash,text,NO,null
+app_rota,profissionais,ativo,boolean,NO,true
+app_rota,profissionais,falhas,integer,NO,0
+app_rota,profissionais,bloqueado_ate,timestamp with time zone,YES,null
+app_rota,profissionais,criado_em,timestamp with time zone,NO,now()
+app_rota,profissionais,trocar_pin,boolean,NO,true
+app_rota,profissionais,respostas,jsonb,YES,null
+app_rota,push_equipe,endpoint,text,NO,null
+app_rota,push_equipe,equipe_id,bigint,NO,null
+app_rota,push_equipe,p256dh,text,NO,null
+app_rota,push_equipe,auth,text,NO,null
+app_rota,push_equipe,criado_em,timestamp with time zone,NO,now()
+app_rota,push_equipe,ult_envio,timestamp with time zone,YES,null
+app_rota,push_equipe,falhas,integer,NO,0
+app_rota,push_erros,id,bigint,NO,nextval('app_rota.push_erros_id_seq'::regclass)
+app_rota,push_erros,profissional_id,bigint,YES,null
+app_rota,push_erros,etapa,text,YES,null
+app_rota,push_erros,msg,text,YES,null
+app_rota,push_erros,navegador,text,YES,null
+app_rota,push_erros,em,timestamp with time zone,YES,now()
+app_rota,push_log,id,bigint,NO,nextval('app_rota.push_log_id_seq'::regclass)
+app_rota,push_log,rota_id,bigint,YES,null
+app_rota,push_log,profissional_id,bigint,YES,null
+app_rota,push_log,enviados,integer,YES,null
+app_rota,push_log,erros,integer,YES,null
+app_rota,push_log,em,timestamp with time zone,YES,now()
+app_rota,push_mot,endpoint,text,NO,null
+app_rota,push_mot,motorista_id,bigint,NO,null
+app_rota,push_mot,p256dh,text,NO,null
+app_rota,push_mot,auth,text,NO,null
+app_rota,push_mot,criado_em,timestamp with time zone,NO,now()
+app_rota,push_mot,ult_envio,timestamp with time zone,YES,null
+app_rota,push_mot,falhas,integer,NO,0
+app_rota,push_subs,endpoint,text,NO,null
+app_rota,push_subs,profissional_id,bigint,NO,null
+app_rota,push_subs,p256dh,text,NO,null
+app_rota,push_subs,auth,text,NO,null
+app_rota,push_subs,criado_em,timestamp with time zone,YES,now()
+app_rota,push_subs,ult_envio,timestamp with time zone,YES,null
+app_rota,push_subs,falhas,integer,YES,0
+app_rota,rota_ajustes,id,bigint,NO,nextval('app_rota.rota_ajustes_id_seq'::regclass)
+app_rota,rota_ajustes,em,timestamp with time zone,NO,now()
+app_rota,rota_ajustes,equipe_id,bigint,YES,null
+app_rota,rota_ajustes,equipe,text,YES,null
+app_rota,rota_ajustes,data,date,YES,null
+app_rota,rota_ajustes,sr_route_id,text,YES,null
+app_rota,rota_ajustes,veiculo,text,YES,null
+app_rota,rota_ajustes,antes,jsonb,YES,null
+app_rota,rota_ajustes,depois,jsonb,YES,null
+app_rota,rota_ajustes,solicitacoes,ARRAY,YES,null
+app_rota,rota_ajustes,resultado,jsonb,YES,null
+app_rota,rotas,id,bigint,NO,nextval('app_rota.rotas_id_seq'::regclass)
+app_rota,rotas,data,date,NO,null
+app_rota,rotas,placa,text,NO,null
+app_rota,rotas,motorista,text,YES,null
+app_rota,rotas,profissional_id,bigint,YES,null
+app_rota,rotas,profissional,text,YES,null
+app_rota,rotas,especialidade,text,YES,null
+app_rota,rotas,print,text,YES,null
+app_rota,rotas,pacientes,jsonb,NO,'[]'::jsonb
+app_rota,rotas,publicado_em,timestamp with time zone,NO,now()
+app_rota,rotas,confirmado_em,timestamp with time zone,YES,null
+app_rota,rotas,visto_em,timestamp with time zone,YES,null
+app_rota,rotas,origem,text,YES,'manual'::text
+app_rota,rotas,sr_route_id,text,YES,null
+app_rota,rotas,publicado_por,text,YES,null
+app_rota,rotas,atualizado_em,timestamp with time zone,YES,null
+app_rota,rotas,prev_inicio,time without time zone,YES,null
+app_rota,rotas,sr_inicio,timestamp with time zone,YES,null
+app_rota,rotas,cd_lat,double precision,YES,null
+app_rota,rotas,cd_lng,double precision,YES,null
+app_rota,rotas,sr_driver_id,bigint,YES,null
+app_rota,rotas,mot_ativo_em,timestamp with time zone,YES,null
+app_rota,rotas,mot_fone,text,YES,null
+app_rota,rotas,auto_em,timestamp with time zone,YES,null
+app_rota,rotas_auto_log,id,bigint,NO,nextval('app_rota.rotas_auto_log_id_seq'::regclass)
+app_rota,rotas_auto_log,rota_id,bigint,YES,null
+app_rota,rotas_auto_log,em,timestamp with time zone,YES,now()
+app_rota,rotas_auto_log,resumo,text,YES,null
+app_rota,roteador_cache,dia,date,NO,null
+app_rota,roteador_cache,dados,jsonb,NO,null
+app_rota,roteador_cache,em,timestamp with time zone,NO,now()
+app_rota,sessoes,token,text,NO,null
+app_rota,sessoes,profissional_id,bigint,NO,null
+app_rota,sessoes,criado_em,timestamp with time zone,NO,now()
+app_rota,sessoes,expira_em,timestamp with time zone,NO,(now() + '30 days'::interval)
+app_rota,sessoes,leitura,boolean,NO,false
+app_rota,sessoes,equipe_id,bigint,YES,null
+app_rota,sessoes_equipe,token,text,NO,null
+app_rota,sessoes_equipe,equipe_id,bigint,NO,null
+app_rota,sessoes_equipe,criado_em,timestamp with time zone,NO,now()
+app_rota,sessoes_equipe,expira_em,timestamp with time zone,NO,(now() + '12:00:00'::interval)
+app_rota,solicitacoes,id,bigint,NO,nextval('app_rota.solicitacoes_id_seq'::regclass)
+app_rota,solicitacoes,criado_em,timestamp with time zone,NO,now()
+app_rota,solicitacoes,data_rota,date,NO,null
+app_rota,solicitacoes,placa,text,YES,null
+app_rota,solicitacoes,profissional,text,NO,null
+app_rota,solicitacoes,especialidade,text,YES,null
+app_rota,solicitacoes,paciente,text,NO,null
+app_rota,solicitacoes,bairro,text,YES,null
+app_rota,solicitacoes,tipo,text,NO,null
+app_rota,solicitacoes,horario_de,time without time zone,YES,null
+app_rota,solicitacoes,horario_ate,time without time zone,YES,null
+app_rota,solicitacoes,motivo,text,YES,null
+app_rota,solicitacoes,status,text,NO,'pendente'::text
+app_rota,solicitacoes,resposta,text,YES,null
+app_rota,solicitacoes,respondido_por,text,YES,null
+app_rota,solicitacoes,respondido_em,timestamp with time zone,YES,null
+app_rota,solicitacoes,teste,boolean,NO,false
+app_rota,solicitacoes,rota_id,bigint,YES,null
+app_rota,solicitacoes,paciente_ordem,integer,YES,null
+app_rota,solicitacoes,notificado_em,timestamp with time zone,YES,null
+app_rota,solicitacoes,questionado_em,timestamp with time zone,YES,null
+app_rota,solicitacoes,justificativa,text,YES,null
+app_rota,solicitacoes,justificado_em,timestamp with time zone,YES,null
+app_rota,solicitacoes,resp_status,text,YES,null
+app_rota,solicitacoes,resp_por,text,YES,null
+app_rota,solicitacoes,resp_em,timestamp with time zone,YES,null
+app_rota,solicitacoes,resp_obs,text,YES,null
+app_rota,solicitacoes,resp_pedido_por,text,YES,null
+app_rota,solicitacoes,resp_pedido_em,timestamp with time zone,YES,null
+app_rota,sr_codriver_log,id,bigint,NO,nextval('app_rota.sr_codriver_log_id_seq'::regclass)
+app_rota,sr_codriver_log,dia,date,YES,null
+app_rota,sr_codriver_log,rotas,integer,YES,null
+app_rota,sr_codriver_log,adicionados,integer,YES,null
+app_rota,sr_codriver_log,erros,integer,YES,null
+app_rota,sr_codriver_log,detalhe,text,YES,null
+app_rota,sr_codriver_log,em,timestamp with time zone,YES,now()
+app_rota,sr_zonas,id,bigint,NO,null
+app_rota,sr_zonas,nome,text,NO,null
+app_rota,sr_zonas,tipo,text,NO,null
+app_rota,sr_zonas,geom,USER-DEFINED,NO,null
+app_rota,sr_zonas,atualizado_em,timestamp with time zone,NO,now()
+app_rota,sr_zonas_tipos,tipo,text,NO,null
+app_rota,sr_zonas_tipos,risco,boolean,NO,true
+app_rota,sr_zonas_tipos,alterado_por,text,YES,null
+app_rota,sr_zonas_tipos,alterado_em,timestamp with time zone,YES,null
+app_rota,terc_pontos,visita_id,text,NO,null
+app_rota,terc_pontos,dia,date,NO,null
+app_rota,terc_pontos,route_id,text,YES,null
+app_rota,terc_pontos,lat,double precision,YES,null
+app_rota,terc_pontos,lng,double precision,YES,null
+app_rota,terc_pontos,status,text,YES,null
+app_rota,terc_pontos,municipio,text,YES,null
+app_rota,terc_rotas,route_id,text,NO,null
+app_rota,terc_rotas,dia,date,NO,null
+app_rota,terc_rotas,motorista,text,YES,null
+app_rota,terc_rotas,inicio,timestamp with time zone,YES,null
+app_rota,terc_rotas,fim,timestamp with time zone,YES,null
+app_rota,terc_rotas,ult_checkout,timestamp with time zone,YES,null
+app_rota,terc_rotas,n_visitas,integer,YES,null
+app_rota,terc_rotas,atualizado_em,timestamp with time zone,YES,now()
+app_rota,terc_rotas,prev_inicio,time without time zone,YES,null
+app_rota,ticket_importacoes,id,bigint,NO,nextval('app_rota.ticket_importacoes_id_seq'::regclass)
+app_rota,ticket_importacoes,em,timestamp with time zone,NO,now()
+app_rota,ticket_importacoes,por,text,YES,null
+app_rota,ticket_importacoes,cartoes,integer,YES,null
+app_rota,ticket_importacoes,baixos,integer,YES,null
+app_rota,ticket_importacoes,bloqueados,integer,YES,null
+app_rota,ticket_saldos,placa,text,NO,null
+app_rota,ticket_saldos,cartao_final,text,YES,null
+app_rota,ticket_saldos,status,text,YES,null
+app_rota,ticket_saldos,limite,numeric,YES,null
+app_rota,ticket_saldos,utilizado,numeric,YES,null
+app_rota,ticket_saldos,reservado,numeric,YES,null
+app_rota,ticket_saldos,saldo,numeric,YES,null
+app_rota,ticket_saldos,modelo,text,YES,null
+app_rota,ticket_saldos,atualizado_em,timestamp with time zone,NO,now()
+app_rota,v_custos_motorista,dia,date,YES,null
+app_rota,v_custos_motorista,motorista,text,YES,null
+app_rota,v_custos_motorista,inicio,timestamp with time zone,YES,null
+app_rota,v_custos_motorista,fim,timestamp with time zone,YES,null
+app_rota,v_custos_motorista,sem_fim,boolean,YES,null
+app_rota,v_custos_motorista,visitas,bigint,YES,null
+app_rota,v_custos_motorista,municipios,ARRAY,YES,null
+app_rota,v_custos_motorista,horas_extra,integer,YES,null
+app_rota,v_custos_motorista,valor_he,integer,YES,null
+app_rota,v_custos_motorista,valor_tm,integer,YES,null
+app_rota,visualizacoes,id,bigint,NO,nextval('app_rota.visualizacoes_id_seq'::regclass)
+app_rota,visualizacoes,equipe_id,bigint,YES,null
+app_rota,visualizacoes,profissional_id,bigint,YES,null
+app_rota,visualizacoes,em,timestamp with time zone,YES,now()
+public,entregas,id,text,NO,null
+public,entregas,dados,jsonb,NO,null
+public,entregas,atualizado_em,timestamp with time zone,NO,now()
+public,mensagens,id,bigint,NO,null
+public,mensagens,entrega_id,text,NO,null
+public,mensagens,autor,uuid,NO,auth.uid()
+public,mensagens,texto,text,NO,''::text
+public,mensagens,anexo_path,text,YES,null
+public,mensagens,anexo_nome,text,YES,null
+public,mensagens,anexo_tam,integer,YES,null
+public,mensagens,anexo_tipo,text,YES,null
+public,mensagens,anexo_removido,boolean,NO,false
+public,mensagens,criado_em,timestamp with time zone,NO,now()
+public,perfis,id,uuid,NO,null
+public,perfis,nome,text,NO,null
+public,perfis,admin,boolean,NO,false
+public,perfis,ativo,boolean,NO,true
+public,perfis,equipe,text,YES,null
+public,visitas_simpliroute,visita_id,text,NO,null
+public,visitas_simpliroute,dia,date,NO,null
+public,visitas_simpliroute,titulo,text,YES,null
+public,visitas_simpliroute,tipo,text,YES,null
+public,visitas_simpliroute,rota_id,text,YES,null
+public,visitas_simpliroute,rota_inicio,timestamp with time zone,YES,null
+public,visitas_simpliroute,status,text,YES,null
+public,visitas_simpliroute,checkout_em,timestamp with time zone,YES,null
+public,visitas_simpliroute,atualizado_em,timestamp with time zone,NO,now()
+public,visitas_simpliroute,veiculo_sr,text,YES,null
+public,visitas_simpliroute,motorista_sr,text,YES,null
