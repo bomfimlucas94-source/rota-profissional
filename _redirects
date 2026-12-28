@@ -9,6 +9,7 @@
 /supabase/* /404.html 404
 /scripts/* /404.html 404
 /Claude%20outputs/* /404.html 404
+/portal-central/* /404.html 404
 /logistica.html /central 301
 /logistica /central 301
 /Central /central 301

@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "include": ["/supabase/*", "/scripts/*", "/Claude%20outputs/*"],
+  "include": ["/supabase/*", "/scripts/*", "/Claude%20outputs/*", "/portal-central/*"],
   "exclude": []
 }
