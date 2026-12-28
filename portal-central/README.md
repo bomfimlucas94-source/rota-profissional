@@ -44,3 +44,5 @@ Navegador ──> Portal Logística (login + 2º fator + permissão "Central de 
 
 Desmarcar a página **Central de Operações** nos Perfis do portal. A Central antiga continua em
 `minharota.solarcuidados.log.br/central`. Para desligar de vez: tirar a entrada `/central` de `PAINEIS` no portal.
+
+_Publicação: Workers Builds a partir da branch `fase1-central-portal` (Configurações › Build › Controle da ramificação) até a Fase 1 ser incorporada à `main`._
