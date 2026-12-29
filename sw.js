@@ -1,6 +1,6 @@
 // Minha Rota: permite instalar o app e abre mesmo com internet fraca.
 // Páginas sempre buscam a versão nova primeiro; dados (Supabase) nunca são guardados.
-const CACHE = 'minha-rota-v4';
+const CACHE = 'minha-rota-v5';
 const BASE = ['./index.html', './manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -10,7 +10,8 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   e.respondWith(fetch(e.request).then(r => {
-    if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); }
+    // r.redirected: não guarda a tela de entrada do portal no lugar do app
+    if (r.ok && !r.redirected) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); }
     return r;
   }).catch(() => caches.match(e.request).then(m => m || caches.match('./index.html'))));
 });

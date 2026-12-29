@@ -146,12 +146,13 @@ html.leitura .chatfoot,html.leitura [data-a="pushon"]{display:none}
 <div class="wrap" id="app"></div>
 <dialog id="dlg"><h3 id="dlgT"></h3><p id="dlgP"></p><div class="row"><button class="btn line" id="dlgN" type="button">Cancelar</button><button class="btn wine" id="dlgS" type="button">Confirmar</button></div></dialog>
 <script>
-const SB='https://sizbevhqreaccxrlimup.supabase.co',KEY='sb_publishable_sOPBmFvZMrGj3JvHzxIyYQ_4LsvUbSG';
+const PORTAL=window.MR_PORTAL===true;
+const SB=PORTAL?location.origin+'/minharota/sb':'https://sizbevhqreaccxrlimup.supabase.co',KEY='sb_publishable_sOPBmFvZMrGj3JvHzxIyYQ_4LsvUbSG';
 const S={hj:{rotas:null,at:0,busy:false,err:'',aberto:true},tplaca:'',lg:{msgs:null,nl:0,txt:'',err:''},am:{rotas:null,at:0,busy:false,err:'',aberto:false},alvo:'',token:null,nome:'',trocar:false,etapa:'carregando',turno:null,lista:null,carros:null,gps:null,busca:'',sec:0,resp:{},busy:false,err:'',rotas:null,motivos:[],rotaErr:'',vis:null,co:null,aba:'hoje',naoLidas:0,fg:{d:null,err:'',sel:{},mot:{}},
  chat:{rotas:null,rota:null,msgs:[],resp:[],txt:'',err:'',ed:null,n:-1},oc:{lista:null,tipo:'',texto:'',valor:'',foto:null,avisar:true,err:''}};
-try{S.token=localStorage.getItem('rm-token');S.nome=localStorage.getItem('rm-nome')||'';S.trocar=localStorage.getItem('rm-trocar')==='1'}catch(e){}
+if(!PORTAL)try{S.token=localStorage.getItem('rm-token');S.nome=localStorage.getItem('rm-nome')||'';S.trocar=localStorage.getItem('rm-trocar')==='1'}catch(e){}
 /* visualização da Logística: aberta pela Central com #ver=token (só leitura, 30 min); não mexe no login do motorista deste aparelho */
-try{const m=location.hash.match(/^#ver=([0-9a-f]{20,})$/);if(m){sessionStorage.setItem('rm-ver',m[1]);history.replaceState(null,'',location.pathname+location.search)}
+if(!PORTAL)try{const m=location.hash.match(/^#ver=([0-9a-f]{20,})$/);if(m){sessionStorage.setItem('rm-ver',m[1]);history.replaceState(null,'',location.pathname+location.search)}
  const v=sessionStorage.getItem('rm-ver');if(v){S.token=v;S.leitura=true;S.trocar=false;S.nome='';document.documentElement.classList.add('leitura')}}catch(e){}
 let PIN_TMP='';
 const $=s=>document.querySelector(s);
@@ -164,7 +165,13 @@ async function api(acao,extra,fn){const r=await fetch(SB+'/functions/v1/'+(fn||'
  if(!r.ok)throw new Error('Falha de conexão ('+r.status+'). Tente de novo.');const j=await r.json();if(!j.ok&&j.erro==='sessao'){sair('Sua sessão expirou. Entre de novo.');throw new Error('sessao')}return j}
 function confirma(t,p,sim){return new Promise(ok=>{const d=$('#dlg');$('#dlgT').textContent=t;$('#dlgP').textContent=p;$('#dlgS').textContent=sim||'Confirmar';d.showModal();
  const fim=v=>{d.close();$('#dlgS').onclick=null;$('#dlgN').onclick=null;ok(v)};$('#dlgS').onclick=()=>fim(true);$('#dlgN').onclick=()=>fim(false)})}
-function sair(msg){if(S.leitura){try{sessionStorage.removeItem('rm-ver');rpc('mot_sair',{p_token:S.token}).catch(()=>{})}catch(e){}S.token=null;document.body.innerHTML='<main style="padding:40px 20px;font-family:Montserrat,Arial,sans-serif;text-align:center"><h2 style="color:#5f0040">Visualização encerrada</h2><p>'+(msg&&/expir/.test(msg)?'A visualização vale 30 minutos.':'')+' Abra de novo pela Central quando precisar.</p></main>';return}
+/* modo portal (logistica.solarcuidados.log.br/minharota): login, sessão e saída são os do Portal Logística */
+async function portalSair(){try{await fetch('api/sair',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}
+ try{await fetch('/sair',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:''})}catch(e){}
+ location.href='/'}
+async function portalSessao(){const r=await fetch('api/sessao',{headers:{accept:'application/json'},cache:'no-store'});
+ if(r.status===401||r.status===403||r.redirected){location.href='/';throw new Error('portal')}return r.json()}
+function sair(msg){if(PORTAL){portalSair();return}if(S.leitura){try{sessionStorage.removeItem('rm-ver');rpc('mot_sair',{p_token:S.token}).catch(()=>{})}catch(e){}S.token=null;document.body.innerHTML='<main style="padding:40px 20px;font-family:Montserrat,Arial,sans-serif;text-align:center"><h2 style="color:#5f0040">Visualização encerrada</h2><p>'+(msg&&/expir/.test(msg)?'A visualização vale 30 minutos.':'')+' Abra de novo pela Central quando precisar.</p></main>';return}
  try{if(S.token)rpc('mot_sair',{p_token:S.token}).catch(()=>{});localStorage.removeItem('rm-token');localStorage.removeItem('rm-trocar')}catch(e){}
  S.token=null;S.turno=null;S.err=msg||'';location.href='index.html'+(msg?'#msg='+encodeURIComponent(msg):'')}
 function gps1(o,ms){return new Promise(ok=>{if(!navigator.geolocation)return ok(null);let fim=false;const t=setTimeout(()=>{if(!fim){fim=true;ok(null)}},ms);
@@ -256,6 +263,7 @@ function renderGps(){const g=S.g;let h=topo('Localização pelo celular');h+=`<m
 setInterval(async()=>{if(!S.token||S.leitura||!TERC()||!S.turno||document.hidden)return;const g=await pegaGps();if(g)api('posicao',g).catch(()=>{});carregaGps()},90000);
 const visStatus=v=>v.status==='completed'?'ok':v.status==='failed'?'bad':'';
 async function iniciar(){
+ if(PORTAL&&!S.token){try{const j=await portalSessao();if(!j.ok||j.tipo!=='motorista'){location.replace('./');return}S.token='portal';S.nome=j.nome||'';S.trocar=false}catch(e){if(e.message!=='portal'){S.etapa='carregando';render();toast('Sem conexão com o servidor. Tente de novo.');setTimeout(iniciar,5000)}return}}
  if(!S.token){location.href='index.html';return}
  if(S.trocar){S.etapa='pin';render();return}
  S.etapa='carregando';render();
@@ -702,13 +710,13 @@ document.addEventListener('submit',async e=>{e.preventDefault();
    if(!r.ok){if(r.erro==='sessao')return sair('Sua sessão expirou. Entre de novo com o PIN provisório.');S.err=r.erro;render();return}
    S.trocar=false;PIN_TMP='';try{localStorage.removeItem('rm-trocar')}catch(x){}toast('PIN criado. Use ele nas próximas vezes.');iniciar()}
   catch(x){S.err=x.message;S.busy=false;render()}}});
-try{PIN_TMP=sessionStorage.getItem('rm-pin-tmp')||'';sessionStorage.removeItem('rm-pin-tmp')}catch(e){}
+if(!PORTAL)try{PIN_TMP=sessionStorage.getItem('rm-pin-tmp')||'';sessionStorage.removeItem('rm-pin-tmp')}catch(e){}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 iniciar();
 // todo dia à meia-noite (00:00) o app desconecta o motorista (o servidor também encerra as sessões e tira do carro no Geotab)
 const ABERTO_EM=new Date();
 function corte00(){const c=new Date(ABERTO_EM);c.setHours(24,0,0,0);return c}
-setInterval(()=>{if(!S.token)return;const c=corte00();if(new Date()>=c){S.token=null;try{localStorage.removeItem('rm-token');localStorage.removeItem('rm-trocar')}catch(e){}location.href='index.html#msg='+encodeURIComponent('O app desconecta todos os motoristas à meia-noite. Se ainda estiver em serviço, entre de novo.')}},30000);
+setInterval(()=>{if(!S.token||PORTAL)return;const c=corte00();   /* no portal quem desconecta é o servidor (22h) */if(new Date()>=c){S.token=null;try{localStorage.removeItem('rm-token');localStorage.removeItem('rm-trocar')}catch(e){}location.href='index.html#msg='+encodeURIComponent('O app desconecta todos os motoristas à meia-noite. Se ainda estiver em serviço, entre de novo.')}},30000);
 let tick=0;setInterval(()=>{if(!S.token||document.hidden||!comNav())return;tick++;
  if(S.aba==='chat'){if(!S.busy){if(S.alvo==='log')carregaLog(true);else carregaChat(true)}if(tick%3===0){if(S.alvo==='log')contaNaoLidas();else contaLog()}}
  else if(tick%3===0){contaNaoLidas();contaLog()}},10000);

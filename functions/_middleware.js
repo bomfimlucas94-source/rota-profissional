@@ -4,7 +4,7 @@
 // aos caminhos internos, entao as paginas legitimas nao passam por aqui.
 // O caminho e decodificado para a pasta com espaco ("Claude outputs")
 // ser reconhecida venha ela como %20 ou nao.
-const INTERNOS = ["/supabase/", "/scripts/", "/Claude outputs/", "/portal-central/"];
+const INTERNOS = ["/supabase/", "/scripts/", "/Claude outputs/", "/portal-central/", "/portal-app/"];
 export async function onRequest(context) {
   let caminho = new URL(context.request.url).pathname;
   try { caminho = decodeURIComponent(caminho); } catch (e) { /* mantem como veio */ }

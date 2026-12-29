@@ -1,0 +1,26 @@
+{
+  // Minha Rota · apps do profissional e do motorista dentro do Portal Logística (Fase 2).
+  // Sem endereço público: só o Worker "portal-logistica" chama este Worker (Service Binding "MINHAROTA", caminho /minharota).
+  // Publicação: Workers Builds com "Diretório raiz" = portal-app (este arquivo). Ver README.md desta pasta.
+  "name": "minharota-app",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Antes de publicar, copia para dist/ só os arquivos dos apps (build.mjs).
+  "build": { "command": "node build.mjs" },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
+  "kv_namespaces": [
+    // Mesmo KV da Central (minharota-central-sessoes), com chaves "app:..." (token da sessão do app de cada pessoa, só no servidor).
+    { "binding": "SESSOES", "id": "2fe290dba604467eba4bf257e9fe7db5" }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://sizbevhqreaccxrlimup.supabase.co",
+    // Chave pública (a mesma que já está nos apps). As funções app_* e mot_* conferem o token.
+    "SUPABASE_ANON": "sb_publishable_sOPBmFvZMrGj3JvHzxIyYQ_4LsvUbSG"
+  },
+  "observability": { "enabled": true }
+  // Segredos (NÃO vão para o GitHub; Workers e Pages › minharota-app › Configurações › Variáveis e segredos, tipo Segredo):
+  //   PORTAL_ASSINATURA  — o mesmo valor do portal-logistica
+  //   SUPABASE_SERVICO   — chave secreta do Supabase só deste Worker ("minharota-app"); usada em srv_app_vincular e srv_app_sessao
+}
