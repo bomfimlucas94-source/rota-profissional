@@ -9,10 +9,11 @@
 //   * Abre a sessão do app pela conta do portal (srv_app_sessao, chave de SERVIÇO) e guarda o token só aqui (KV SESSOES).
 //     O navegador nunca recebe token nem chave. Sessão: até 14 h, nunca além da sessão do portal; motorista até as 22h.
 //   * Repassa ao Supabase só as funções do app da pessoa (lista abaixo), trocando o token pelo dela.
+//   * /interno/*: lista e desfaz ligações para a Área do Administrador do portal (identidade com adm: true, só o portal envia).
 //
 // Dados continuam no Supabase (produção). Nada é copiado para o Cloudflare.
 
-const VERSAO = "mra-1";
+const VERSAO = "mra-2";
 
 // Funções que cada app usa (listas tiradas do index.html e do motorista.html). Ficam de fora: app_login, app_trocar_pin,
 // app_sair, mot_trocar_pin, mot_sair (login e saída são os do portal) e qualquer srv_* ou eq_*.
@@ -70,7 +71,7 @@ export async function identidade(req, env) {
     const id = Number(p.id);
     if (!Number.isSafeInteger(id) || id <= 0) return null;
     const acessos = (Array.isArray(p.acessos) ? p.acessos : []).map(String).filter(x => /^[a-z0-9-]{1,40}$/.test(x));
-    return { id, nome: String(p.nome || "").slice(0, 80), acessos, sessao: Number(p.sessao) || 0, inicio: Number(p.inicio) || 0 };
+    return { id, nome: String(p.nome || "").slice(0, 80), acessos, sessao: Number(p.sessao) || 0, inicio: Number(p.inicio) || 0, adm: p.adm === true };
   } catch (e) {
     console.error("portal_auth_error", e && e.name);
     return null;
@@ -164,6 +165,7 @@ async function rotear(req, env) {
 
   const u = await identidade(req, env);
   if (!u) return texto("Acesso só pelo Portal Logística.", 401);
+  if (p.startsWith("/interno/")) return interno(req, env, u, p);
   if (!u.acessos.includes(PAGINA_OK)) return texto("Seu perfil não tem acesso ao Minha Rota.", 403);
 
   if (metodo === "GET" || metodo === "HEAD") {
@@ -245,4 +247,27 @@ async function rotear(req, env) {
     r = await chamar(s.token); t = await r.text();
   }
   return new Response(t, { status: r.status, headers: { ...SEG, "Content-Type": r.headers.get("content-type") || "application/json", "Cache-Control": "no-store" } });
+}
+
+// ---------- Área do Administrador do portal (aba "Minha Rota") ----------
+// Só com a identidade assinada marcada adm: true, que o portal manda apenas da Área do Administrador.
+async function interno(req, env, u, p) {
+  if (!u.adm) return texto("Acesso restrito.", 403);
+  if (!env.SUPABASE_SERVICO) return json({ ok: false, erro: "configuracao" }, 503);
+  if (req.method === "GET" && p === "/interno/vinculos") {
+    const r = await sbRpc(env, "srv_app_vinculos", {}, env.SUPABASE_SERVICO);
+    return json({ ok: true, ...r });
+  }
+  if (req.method === "POST" && p === "/interno/desvincular") {
+    const b = await corpoJson(req);
+    const alvo = Number(b?.portal);
+    if (!Number.isSafeInteger(alvo) || alvo <= 0) return json({ ok: false, erro: "Pedido inválido." }, 400);
+    const r = await sbRpc(env, "srv_app_desvincular", { p_portal: alvo }, env.SUPABASE_SERVICO);
+    // Sessões guardadas aqui para essa conta (qualquer login do portal) também saem.
+    const { keys } = await env.SESSOES.list({ prefix: `app:${alvo}:` });
+    await Promise.all(keys.map(k => env.SESSOES.delete(k.name)));
+    log({ ev: "desvinculado", por: u.id, alvo, desligados: r?.desligados ?? 0 });
+    return json({ ok: true, desligados: r?.desligados ?? 0 });
+  }
+  return texto("Não encontrado.", 404);
 }
