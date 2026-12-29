@@ -387,6 +387,8 @@ body.cl main{max-width:none;padding:16px 24px 40px}
 /* Modo portal: a Central aberta dentro do Portal Logística (logistica.solarcuidados.log.br/central). O Worker minharota-central
    guarda a sessão no servidor e repassa ao Supabase só as funções da Central; o navegador não fala com o Supabase. */
 const PORTAL=window.MR_PORTAL===true;if(PORTAL)document.documentElement.classList.add('mrp');
+/* Endereço dos apps (profissional e motorista): no portal eles continuam em minharota.solarcuidados.log.br */
+const APP_BASE=PORTAL?'https://minharota.solarcuidados.log.br/':new URL('./',location.href).href.replace(/\/central\/?$/,'/');
 const SB=PORTAL?'/sb':'https://sizbevhqreaccxrlimup.supabase.co',KEY='sb_publishable_sOPBmFvZMrGj3JvHzxIyYQ_4LsvUbSG';
 const TIPOS={horario_fixo:'Horário fixo',nao_antes:'Não atender antes de',trocar_ordem:'Prioridade clínica',nao_atender:'Paciente não será atendido',observacao:'Observação para o motorista'};
 const STN={pendente:'Pendente',questionada:'Aguardando justificativa',aprovada:'Aprovada',recusada:'Recusada',aplicada:'Aplicada no SimpliRoute'};
@@ -820,7 +822,7 @@ setInterval(()=>{if(S.token&&!K.busy&&S.tab!=='can')carregarCanal(true)},20000);
 /* Ver o app do motorista (só leitura, 30 min), como o "Ver app" do profissional */
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-vermot]');if(!b)return;e.stopImmediatePropagation();
  const w=window.open('about:blank','_blank');try{const r=await rpc('eq_ver_motorista',{p_token:S.token,p_mot:+b.dataset.vermot});if(!r.ok){if(w)w.close();if(r.erro==='sessao')return sair('Sua sessão expirou. Entre de novo.');return toast(r.erro)}
-  const u=new URL('motorista.html',new URL('./',location.href)).href+'#ver='+r.token;if(w)w.location.href=u;else location.href=u}catch(x){if(w)w.close();toast(x.message)}},true);
+  const u=new URL('motorista.html',APP_BASE).href+'#ver='+r.token;if(w)w.location.href=u;else location.href=u}catch(x){if(w)w.close();toast(x.message)}},true);
 /* Seções que dá para esconder (Canal e Cadastros): guarda no navegador o que a pessoa recolheu */
 const OC={can:new Set(),cad:new Set()};['can','cad'].forEach(n=>{try{JSON.parse(localStorage.getItem('lg-oc-'+n)||'[]').forEach(k=>OC[n].add(k))}catch(e){}});
 const ocAberta=(n,k,forca)=>forca||!OC[n].has(k);
@@ -1669,7 +1671,7 @@ function renderMot(parte){parte=parte||'motf';
     <span class="act">${m.tipo==='terceiro'?`<button class="btn ghost sm" type="button" data-mqr="${m.id}">QR do Traccar</button>`:''}<button class="btn ghost sm" type="button" data-med="${m.id}">Editar</button>${m.ativo?`<button class="btn ghost sm" type="button" data-mpin="${m.id}">Novo PIN</button><button class="btn ghost sm" type="button" data-moff="${m.id}">Tirar acesso</button>`:`<button class="btn wine sm" type="button" data-mon="${m.id}"${m.celular?'':' disabled title="Informe o celular em Editar"'}>Liberar acesso</button>`}</span>`;
    if(M.ed===m.id)r+=`<form class="cbox" data-msave="${m.id}"><label>Nome<input name="nome" value="${esc(m.nome)}" maxlength="80" required></label><label>Celular<input name="cel" value="${esc(fmtCel(m.celular||''))}" inputmode="tel" placeholder="(21) 9 0000-0000"></label><label>ID Geotab<input name="gt" value="${esc(m.geotab_id||'')}" style="width:90px"></label><label>ID SimpliRoute<input name="sr" value="${esc(m.sr_id||'')}" inputmode="numeric" style="width:100px"></label><label>Tipo<select name="tipo"><option value="solar"${(m.tipo||'solar')==='solar'?' selected':''}>Solar</option><option value="moto"${m.tipo==='moto'?' selected':''}>Moto</option><option value="terceiro"${m.tipo==='terceiro'?' selected':''}>Terceirizado</option></select></label><label>Empresa<input name="emp" value="${esc(m.empresa||'')}" style="width:90px" placeholder="só terceiro"></label><label>Placa<input name="pl" value="${esc(m.placa||'')}" style="width:96px" placeholder="só terceiro"></label><button class="btn wine sm" type="submit">Salvar</button><button class="btn ghost sm" type="button" data-mx>Cancelar</button></form>`;
    if(M.qr&&M.qr.id===m.id)r+=`<div class="pinbox" role="region" aria-label="QR de configuração do Traccar" style="align-items:flex-start;gap:16px"><div style="width:210px;background:#fff;padding:6px;border-radius:10px">${M.qr.svg}</div><div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:6px"><b>Configurar o Traccar Client de ${esc(m.nome.split(' ')[0])}</b><span class="dica">No celular dele: Traccar Client → <b>Alterar configurações</b> → ícone de QR (canto de cima) → apontar para este código. Depois, ligar o <b>Rastreamento contínuo</b>.</span><span class="dica">Ou digitar: identificador <code>${esc(M.qr.codigo)}</code> · URL <code>${esc(M.qr.url)}</code></span><span class="dica">${M.qr.contato_em?'Último contato do Traccar: '+brDTc(M.qr.contato_em):'O Traccar dele ainda não falou com o servidor.'}</span><span><button class="btn ghost sm" type="button" data-mx>Fechar</button></span></div></div>`;
-   if(M.pin&&M.pin.id===m.id){const txt=`Minha Rota · Motorista\nLink: ${new URL('./',location.href).href.replace(/\/central\/?$/,'/')}\nCelular: ${fmtCel(m.celular)}\nPIN provisório: ${M.pin.pin}\nNo primeiro acesso o app pede para você criar seu PIN.`;
+   if(M.pin&&M.pin.id===m.id){const txt=`Minha Rota · Motorista\nLink: ${APP_BASE}\nCelular: ${fmtCel(m.celular)}\nPIN provisório: ${M.pin.pin}\nNo primeiro acesso o app pede para você criar seu PIN.`;
     r+=`<div class="pinbox" role="status"><span>PIN provisório de ${esc(m.nome.split(' ')[0])}: <b class="pin">${esc(M.pin.pin)}</b></span><span class="sp" style="flex:1"></span><button class="btn ghost sm" type="button" data-mcopy="${esc(txt)}">Copiar mensagem</button><button class="btn ghost sm" type="button" data-mx>Fechar</button><span class="dica" style="flex-basis:100%">Envie para o celular dele. Este PIN só aparece agora.</span></div>`}
    return r+'</div>'}).join('')}</div>`:''}).join('')||'<p class="sub">Ninguém encontrado.</p>'}</section>`;
  return h}
@@ -2133,7 +2135,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
    await motRpc('eq_mot_salvar',{p_id:id,p_nome:m.nome,p_celular:m.celular,p_geotab:m.geotab_id,p_sr:m.sr_id,p_ativo:false});M.pin=null;await carregarMot(true);toast('Acesso removido. '+m.nome.split(' ')[0]+' saiu do app.');return}
   if(d.a==='vrec'){await carregarEvoC();return}
   if(d.ver){const w=window.open('about:blank','_blank');try{const r=await rpc('eq_ver_como',{p_token:S.token,p_prof:+d.ver});if(!r.ok){if(w)w.close();if(r.erro==='sessao')return sair('Sua sessão expirou. Entre de novo.');return toast(r.erro)}
-   const u=new URL('./',location.href).href.replace(/\/central\/?$/,'/')+'#ver='+r.token;if(w)w.location.href=u;else location.href=u}catch(x){if(w)w.close();toast(x.message)}return}
+   const u=APP_BASE+'#ver='+r.token;if(w)w.location.href=u;else location.href=u}catch(x){if(w)w.close();toast(x.message)}return}
   if(d.a==='frec'){await carregarFrota(true);return}
   if(d.fsel){F.sel=F.sel===d.fsel?null:d.fsel;F.fly=!!F.sel;F.tr=null;render();return}
   if(d.ftx){F.tr=null;render();return}
