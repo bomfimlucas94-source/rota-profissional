@@ -11,7 +11,7 @@
 //
 // Dados continuam no Supabase (produção). Nada é copiado para o Cloudflare.
 
-const VERSAO = "mrc-1";
+const VERSAO = "mrc-2";
 
 // Funções do banco que a Central usa (lista tirada do central.html). eq_login, eq_trocar_pin e eq_sair ficam de fora:
 // o login é o do portal e a saída passa por /api/sair. eq_push_* ficam de fora: no portal a Central não usa avisos do navegador.
@@ -21,6 +21,10 @@ const RPC_OK = new Set([
   "eq_locs", "eq_manut_lista", "eq_manut_prio", "eq_mot_lista", "eq_mot_ocorrencias", "eq_pedagios", "eq_publicar_rota", "eq_responder",
   "eq_rotas_dia", "eq_sol_historico", "eq_sol_pedir_resp", "eq_sol_resp", "eq_sol_resp_confirmar", "eq_solicitacoes", "eq_sr_zona_tipo",
   "eq_sr_zonas", "eq_sr_zonas_de", "eq_ticket_saldos", "eq_ver_como", "eq_ver_motorista",
+  // Gravações da Central chamadas pelos atalhos cadRpc/motRpc (incluídas em 29/12/2026: estavam de fora e davam 403)
+  "eq_cad_ativo", "eq_cad_pin", "eq_cad_salvar", "eq_chat_enviar", "eq_manut_prio_salvar", "eq_manut_salvar", "eq_mot_pin",
+  "eq_mot_salvar", "eq_mot_terc", "eq_mot_visto", "eq_ocor_visto", "eq_pedagio_reembolso", "eq_ticket_importar", "eq_turno_liberar",
+  "eq_turno_liberar_todos",
 ]);
 // Funções de servidor (Edge Functions) que a Central chama.
 const FN_OK = new Set(["frota-ao-vivo", "gps-qr", "janela-nomes", "localizacoes", "planejar", "push-chat", "push-rota", "rota-editar", "simpliroute", "visita-endereco"]);
