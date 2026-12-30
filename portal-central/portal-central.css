@@ -1,0 +1,123 @@
+/* Central de Operações dentro do Portal Logística (30/12/2026): mesmo layout, cores e fontes do portal.
+   Só vale no portal: o Worker "minharota-central" liga este arquivo DEPOIS do aparencia-menu.css.
+   O endereço antigo da Central (minharota.solarcuidados.log.br/central) não usa este arquivo.
+   O menu da Central sai daqui e vira ramificação de "Central de Operações" no menu lateral do portal (portal-central.js). */
+
+/* ===== cores e fonte do portal (modo claro) ===== */
+html.mrp{
+  --wine:#5F0040; --wine-d:#3A0026; --sun:#FBB040;
+  --bg:#F6EFE6; --surface:#FFFFFF; --ink:#2B1622; --muted:#7A6670; --line:#E6DFD8; --off:#F1EBE5;
+  --warm:#E0D6CD; --cinza:#D7D2CB; --cinza-claro:#F1EBE5; --cinza-borda:#D9CFC7;
+  --creme:#E6DFD8; --creme-claro:#F1EBE5; --creme-fundo:#FBF7F2; --peach:#F2D1A0;
+  --ok:#2E7D4F; --ok-bg:#E3F2E8; --pend:#9A5A00; --pend-bg:#FDEFD6; --bad:#B3261E; --bad-bg:#FCE8E6;
+  --tit:#5F0040; --secao:#9A5A00; --tag-plum:#F3E3EC; --on-fg:#FFFFFF;
+  --serif:Montserrat,Arial,sans-serif;
+  --sombra:0 12px 30px rgba(60,20,40,.10); --sombra-sm:0 6px 18px rgba(60,20,40,.07);
+}
+/* ===== modo escuro do portal ===== */
+html.mrp[data-tema="escura"]{color-scheme:dark;
+  --wine:#FBB040; --wine-d:#5F0040;
+  --bg:#5F0040; --surface:rgba(58,0,39,.55); --ink:#FFF8F0; --muted:#E3C9D6; --line:rgba(251,176,64,.22); --off:rgba(255,255,255,.05);
+  --warm:rgba(251,176,64,.35); --cinza:rgba(255,255,255,.18); --cinza-claro:rgba(255,255,255,.06); --cinza-borda:rgba(251,176,64,.45);
+  --creme:rgba(251,176,64,.22); --creme-claro:rgba(251,176,64,.12); --creme-fundo:rgba(255,255,255,.05); --peach:#F2D1A0;
+  --ok:#7FD3A0; --ok-bg:rgba(127,211,160,.14); --pend:#FBB040; --pend-bg:rgba(251,176,64,.16); --bad:#FF9A8F; --bad-bg:rgba(255,122,122,.14);
+  --tit:#FFF8F0; --secao:#F2D1A0; --tag-plum:rgba(251,176,64,.16); --on-fg:#5F0040;
+  --sombra:none; --sombra-sm:none;
+}
+html.mrp,html.mrp body{background:var(--bg)!important;color:var(--ink);font-family:Montserrat,Arial,sans-serif!important;font-size:14px}
+html.mrp body *{font-family:inherit}
+html.mrp :is(h1,h2,h3,h4,.day,.kpi b,.mnk b,.plk b,.ffk b,.sdias button b){font-family:Montserrat,Arial,sans-serif!important;letter-spacing:0}
+
+/* ===== sem o menu próprio da Central (ele está no menu lateral do portal) ===== */
+html.mrp .clside,html.mrp .clveu,html.mrp .clham,html.mrp .op-solar-wrap,html.mrp .op-assinatura{display:none!important}
+html.mrp body.cl,html.mrp body.cl.clocc{padding-left:var(--lat-w,0px)!important}
+@media(max-width:900px){html.mrp body.cl,html.mrp body.cl.clocc{padding-left:0!important}}
+
+/* ===== título da tela como nas páginas do portal: seção em caixa alta + nome da tela ===== */
+html.mrp body.cl header.top{position:static!important;background:none!important;box-shadow:none!important;border:0!important;color:var(--ink)}
+html.mrp body.cl .topin{max-width:1320px;margin:0 auto;padding:22px 34px 0;min-height:0}
+html.mrp body.cl .topin .clpg small{color:var(--secao)!important;letter-spacing:.16em;font-size:11px;font-weight:800}
+html.mrp body.cl .topin h2{color:var(--tit)!important;font-size:24px;font-weight:800;margin-top:2px}
+html.mrp body.cl main{max-width:1320px;padding:18px 34px 70px}
+
+/* ===== Operações: busca, operações e submenus no visual do portal ===== */
+html.mrp .opcab{background:transparent!important;border:0!important;padding:14px 34px 0}
+html.mrp .opbusca input{background:var(--surface);border:1px solid var(--line);border-radius:999px;color:var(--ink)}
+html.mrp .opabas{border-bottom:1px solid var(--line)}
+html.mrp .opabas button{font-size:15px;font-weight:700;color:var(--muted)}
+html.mrp .opabas button:hover{background:var(--creme-claro);color:var(--wine)}
+html.mrp .opabas button.on{background:var(--surface);color:var(--wine);border-color:var(--line);box-shadow:inset 0 3px 0 var(--sun)}
+html.mrp .op-tela,html.mrp .op-perm,html.mrp .op-form{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sombra-sm)}
+html.mrp .op-tela h3,html.mrp .op-cartao h4,html.mrp .op-perm h4,html.mrp .op-form h4{color:var(--tit)}
+html.mrp .op-cartao{background:var(--off);border-radius:16px;box-shadow:none}
+html.mrp .op-aviso{background:var(--pend-bg);border:1px solid transparent;color:var(--ink)}
+
+/* ===== cartões: brancos, cantos 18px, sombra suave (como os blocos do portal) ===== */
+html.mrp :is(.bar,.rt,.en,.cad,.sdia,.conv,.mnc,.plbox,.kbox,.feq,.jnform,.rtwrap,.lcw,.cbar,.ajbar,.avbar,.jnbar,.jnbar2,.rtbar,.plbar,.sec,.resumo,.tw,.jntw){
+  background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sombra-sm)}
+html.mrp .cad h3,html.mrp .sdia-t h3,html.mrp main h3{color:var(--tit);font-size:18px;font-weight:800}
+html.mrp .cad h3 span,html.mrp .cgrp span{font-family:Montserrat,Arial,sans-serif;font-size:11.5px;font-weight:700;color:var(--muted);background:var(--off);border:0;border-radius:999px;padding:2px 10px}
+html.mrp .sub,html.mrp .dica,html.mrp p.sub{color:var(--muted)}
+/* grupos dentro dos cartões ("Motoristas Solar", "Motos"...): rótulo de seção do portal */
+html.mrp h4.cgrp{background:none!important;border:0!important;box-shadow:none!important;padding:16px 2px 6px;margin:0;color:var(--secao);
+  font-size:11.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+html.mrp .empty,html.mrp .op-vazio{background:var(--off);border:1.5px dashed var(--line);border-radius:18px;color:var(--muted)}
+html.mrp .resumo{background:var(--surface)}
+html.mrp .kpi b,html.mrp .mnk b,html.mrp .plk b,html.mrp .ffk b{color:var(--tit);font-weight:800}
+
+/* ===== botões do portal ===== */
+html.mrp .btn{font-family:Montserrat,Arial,sans-serif;font-weight:700;border-radius:999px;background:var(--surface);border:1px solid var(--warm);color:var(--ink)}
+html.mrp .btn:hover{border-color:var(--wine);transform:none}
+html.mrp .btn.wine{background:var(--wine);border-color:var(--wine);color:var(--on-fg)}
+html.mrp .btn.wine:hover{filter:brightness(1.12)}
+html.mrp .btn.sun{background:var(--sun);border-color:var(--sun);color:#3A0026}
+html.mrp .btn.ghost{background:transparent;border:1px solid var(--warm);color:var(--ink)}
+html.mrp .btn:disabled{background:var(--off);color:var(--muted);border-color:var(--line)}
+html.mrp .lnk{color:var(--wine)}
+
+/* ===== abas, chips e seletores em pílula ===== */
+html.mrp :is(.chips button,.tabs button,.subnav button,.rteq button,.jneq button,.ffc,.plchip,.sdias button,.op-cad-abas button,.opsubs button){
+  background:var(--surface);border:1px solid var(--warm);color:var(--ink);font-weight:700}
+html.mrp :is(.chips button,.tabs button,.subnav button,.rteq button,.jneq button,.ffc,.plchip,.sdias button,.op-cad-abas button,.opsubs button):hover{border-color:var(--wine);transform:none}
+html.mrp :is(.chips button.on,.tabs button.on,.subnav button.on,.rteq button.on,.jneq button.on,.ffc.on,.plchip.on,.sdias button.on,.op-cad-abas button.on,.opsubs button.on){
+  background:var(--wine);border-color:var(--wine);color:var(--on-fg)}
+html.mrp .sdn,html.mrp .sdcal{background:var(--surface);border:1px solid var(--warm);color:var(--ink)}
+
+/* ===== selos (como as tags do portal) ===== */
+html.mrp :is(.bd,.st,.fst,.jntag,.rtk,.fsrc,.mnrep,.artk){font-size:10.5px;font-weight:700;letter-spacing:.02em;text-transform:none;padding:3px 10px;border-radius:999px;background:var(--off);color:var(--ink)}
+html.mrp :is(.bd.pendente,.st.ped,.fst.ag){background:var(--pend-bg);color:var(--pend)}
+html.mrp :is(.bd.aprovada,.st.on,.fst.ok){background:var(--ok-bg);color:var(--ok)}
+html.mrp :is(.bd.recusada,.fst.fa){background:var(--bad-bg);color:var(--bad)}
+html.mrp :is(.bd.aplicada,.bd.apl){background:var(--tag-plum);color:var(--wine)}
+
+/* ===== formulários ===== */
+html.mrp :is(input:not([type=checkbox]):not([type=radio]),select,textarea){background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px}
+html.mrp :is(input,select,textarea):focus{border-color:var(--wine);outline:3px solid rgba(251,176,64,.35);outline-offset:0}
+html.mrp label,html.mrp .cform label,html.mrp .op-form label{color:var(--muted)}
+html.mrp input[type=checkbox],html.mrp input[type=radio]{accent-color:var(--wine)}
+
+/* ===== tabelas (cabeçalho em caixa alta discreto, como no portal) ===== */
+html.mrp :is(table.rel th,.ajt th,table.jnt th,.mnt th,.oct th,.rtcomp th,.op-tela th){background:var(--off);color:var(--muted);font-size:10.5px;font-weight:800;letter-spacing:.08em;border-bottom:1px solid var(--line)}
+html.mrp :is(table.rel td,.ajt td,table.jnt td,.mnt td,.oct td,.rtcomp td,.op-tela td){border-bottom:1px solid var(--line)}
+html.mrp :is(table.rel tr:hover td,.ajt tr:hover td,table.jnt tr:hover td,.mnt tr:hover td){background:var(--creme-fundo)}
+
+/* ===== listas, conversas, roteador ===== */
+html.mrp :is(.crow,.fr,.frc,.kit,.lci,.rtv,.rtc,.rtc2):hover{background:var(--creme-fundo)}
+html.mrp .crow{border-bottom:1px solid var(--line)}
+html.mrp .crow b{color:var(--ink)}
+html.mrp .conv .bb{background:var(--off);color:var(--ink)}
+html.mrp :is(.conv .bb.cen,.conv .bb.eu){background:var(--wine);color:var(--on-fg)}
+html.mrp :is(.conv .bb.med,.conv .bb.mot){background:var(--surface);border:1px solid var(--line)}
+html.mrp :is(.rtfun,.rtend,.rtprep,.rtcomp){background:var(--off);border-color:var(--line)}
+html.mrp :is(#fmapa,.fmapa,.rtmapa,.lcmapa){border-radius:18px;border:1px solid var(--line);box-shadow:var(--sombra-sm)}
+
+/* ===== modo escuro: fundos claros fixos da Central ===== */
+html.mrp[data-tema="escura"] :is(.opbusca input,.opsubs button,.op-tela,.op-perm,.op-form,.cad,.bar,.tw,.conv,.sdia,.rtwrap,.lcw,.resumo,dialog,.modal,.gav,.kbox,.feq,.rt,.en,.mnc,.plbox,.jnform){background:var(--surface)!important;color:var(--ink)}
+html.mrp[data-tema="escura"] :is(.crow,.fr,.frc,.kit,.lci,.rtv,.rtc,.rtc2,.klist,.kms,.kmsg,.kit,.lcl,.rtd,.rtrs,.pls){background:transparent;color:var(--ink)}
+html.mrp[data-tema="escura"] :is(input:not([type=checkbox]):not([type=radio]),select,textarea){background:rgba(255,255,255,.06)!important;color:#FFF8F0!important;border-color:rgba(251,176,64,.45)!important}
+html.mrp[data-tema="escura"] select option{background:#4A0032;color:#FFF8F0}
+html.mrp[data-tema="escura"] :is(.bd,.st,.fst){color:var(--ink)}
+html.mrp[data-tema="escura"] .opabas button.on{background:rgba(58,0,39,.75)}
+html.mrp[data-tema="escura"] :is(.lcleg,.fsrc){background:rgba(58,0,39,.9);color:#FFF8F0}
+html.mrp[data-tema="escura"] :is(.chips button,.tabs button,.subnav button,.rteq button,.jneq button,.opsubs button):not(.on) b{background:rgba(251,176,64,.2);color:#FFF8F0}
+@media(max-width:700px){html.mrp body.cl .topin{padding:16px 16px 0}html.mrp body.cl .topin h2{font-size:21px}html.mrp body.cl main{padding:12px 12px 60px}html.mrp .opcab{padding:10px 12px 0}}

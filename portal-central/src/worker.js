@@ -11,7 +11,7 @@
 //
 // Dados continuam no Supabase (produção). Nada é copiado para o Cloudflare.
 
-const VERSAO = "mrc-2";
+const VERSAO = "mrc-3";
 
 // Funções do banco que a Central usa (lista tirada do central.html). eq_login, eq_trocar_pin e eq_sair ficam de fora:
 // o login é o do portal e a saída passa por /api/sair. eq_push_* ficam de fora: no portal a Central não usa avisos do navegador.
@@ -29,7 +29,9 @@ const RPC_OK = new Set([
 // Funções de servidor (Edge Functions) que a Central chama.
 const FN_OK = new Set(["frota-ao-vivo", "gps-qr", "janela-nomes", "localizacoes", "planejar", "push-chat", "push-rota", "rota-editar", "simpliroute", "visita-endereco"]);
 // Arquivos servidos (todo o resto responde 404).
-const ARQUIVOS = new Set(["/operacoes.js", "/operacoes.css", "/aparencia-menu.css", "/apple-touch-icon_1.png"]);
+const ARQUIVOS = new Set(["/operacoes.js", "/operacoes.css", "/aparencia-menu.css", "/apple-touch-icon_1.png", "/portal-central.css", "/portal-central.js"]);
+// Telas da Central com endereço próprio no portal (/central/roteador...): todas servem o mesmo central.html.
+const TELAS = new Set(["operacoes", "roteador", "localizacoes", "ao-vivo", "plantoes", "manutencao", "ticket-log", "canal", "conversas", "cadastros", "acesso-motoristas"].map(s => "/" + s));
 
 const CORPO_MAX = 6 * 1024 * 1024;     // limite de envio por chamada (planilhas, fotos de protocolo)
 const SESSAO_TTL = 12 * 3600;          // no máximo 12 h no KV; a validade real é a do Supabase (conferida com eq_check)
@@ -137,7 +139,9 @@ function pagina(resp) {
     .on('link[rel="manifest"], link[rel="apple-touch-icon"]', { element(e) { e.remove(); } })
     .on("link[href]", attr("href"))
     .on("script[src], img[src]", attr("src"))
-    .on("head", { element(e) { e.prepend(`<script>window.MR_PORTAL=true;</script>`, { html: true }); } })
+    .on("head", { element(e) { e.prepend(`<script>window.MR_PORTAL=true;</script>`, { html: true }); e.append(`<link rel="stylesheet" href="/portal-central.css">`, { html: true }); } })
+    .on("body", { element(e) { e.append(`<script src="/portal-central.js"></script>`, { html: true }); } })
+    .on("title", { element(e) { e.setInnerContent("Central Minha Rota · Portal Logística"); } })   // nome no portal (30/12/2026)
     .transform(new Response(resp.body, { status: 200, headers: h }));
 }
 
@@ -158,10 +162,10 @@ async function rotear(req, env) {
 
   const u = await identidade(req, env);
   if (!u) return texto("Acesso só pelo Portal Logística.", 401);
-  if (!pode(u)) return texto("Seu perfil não tem acesso à Central de Operações.", 403);
+  if (!pode(u)) return texto("Seu perfil não tem acesso à Central Minha Rota.", 403);
 
   if (metodo === "GET" || metodo === "HEAD") {
-    if (p === "/" || p === "/central.html") {
+    if (p === "/" || p === "/central.html" || TELAS.has(p.replace(/\/+$/, ""))) {
       const r = await env.ASSETS.fetch(new Request(new URL("/central.html", url), { method: "GET" }));
       if (!r.ok) return texto("Central indisponível.", 503);
       return pagina(r);

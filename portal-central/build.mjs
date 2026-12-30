@@ -16,4 +16,7 @@ for (const a of ARQUIVOS) {
   if (!existsSync(de)) { console.error(`Arquivo não encontrado: ${a}`); process.exit(1); }
   copyFileSync(de, join(dist, a));
 }
-console.log(`dist/ pronto (${ARQUIVOS.length} arquivos)`);
+// Tema do portal e integração com o menu do portal (ficam nesta pasta; só a Central no portal usa).
+const DESTA_PASTA = ["portal-central.css", "portal-central.js"];
+for (const a of DESTA_PASTA) copyFileSync(join(aqui, a), join(dist, a));
+console.log(`dist/ pronto (${ARQUIVOS.length + DESTA_PASTA.length} arquivos)`);
