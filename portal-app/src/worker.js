@@ -133,7 +133,8 @@ function pagina(resp) {
   h.set("Content-Type", "text/html; charset=utf-8");
   return new HTMLRewriter()
     // <base>: os endereços relativos dos apps (sw.js, motorista.html, manifest) passam a valer dentro de /minharota/.
-    .on("head", { element(e) { e.prepend(`<base href="${BASE}"><script>window.MR_PORTAL=true;</script>`, { html: true }); } })
+    // Mapas: o OpenStreetMap recusa as imagens do mapa sem Referer; para fora vai só a origem do portal, nunca o caminho.
+    .on("head", { element(e) { e.prepend(`<meta name="referrer" content="strict-origin-when-cross-origin"><base href="${BASE}"><script>window.MR_PORTAL=true;</script>`, { html: true }); } })
     .transform(new Response(resp.body, { status: 200, headers: h }));
 }
 const MANIFEST = JSON.stringify({

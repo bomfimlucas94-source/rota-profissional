@@ -11,7 +11,7 @@
 //
 // Dados continuam no Supabase (produção). Nada é copiado para o Cloudflare.
 
-const VERSAO = "mrc-3";
+const VERSAO = "mrc-4";
 
 // Funções do banco que a Central usa (lista tirada do central.html). eq_login, eq_trocar_pin e eq_sair ficam de fora:
 // o login é o do portal e a saída passa por /api/sair. eq_push_* ficam de fora: no portal a Central não usa avisos do navegador.
@@ -139,7 +139,9 @@ function pagina(resp) {
     .on('link[rel="manifest"], link[rel="apple-touch-icon"]', { element(e) { e.remove(); } })
     .on("link[href]", attr("href"))
     .on("script[src], img[src]", attr("src"))
-    .on("head", { element(e) { e.prepend(`<script>window.MR_PORTAL=true;</script>`, { html: true }); e.append(`<link rel="stylesheet" href="/portal-central.css">`, { html: true }); } })
+    // Mapas: o OpenStreetMap recusa as imagens do mapa sem o endereço do site (Referer). O portal manda "same-origin" (nada para fora);
+    // aqui a página volta ao padrão dos navegadores: para fora vai só a origem (https://logistica.solarcuidados.log.br/), nunca o caminho.
+    .on("head", { element(e) { e.prepend(`<meta name="referrer" content="strict-origin-when-cross-origin"><script>window.MR_PORTAL=true;</script>`, { html: true }); e.append(`<link rel="stylesheet" href="/portal-central.css">`, { html: true }); } })
     .on("body", { element(e) { e.append(`<script src="/portal-central.js"></script>`, { html: true }); } })
     .on("title", { element(e) { e.setInnerContent("Central Minha Rota · Portal Logística"); } })   // nome no portal (30/12/2026)
     .transform(new Response(resp.body, { status: 200, headers: h }));
